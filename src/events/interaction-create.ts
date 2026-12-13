@@ -44,21 +44,21 @@ const handler: EventHandler<GatewayDispatchEvents.InteractionCreate> = {
                 const manyHoneypots = config.experiments.includes("many-honeypots");
 
                 const options = ([
-                    HAS_MESSAGE_INTENT && { label: "Reencaminhar mensagem", value: "forward-message", description: "Enviar a mensagem detetada para o canal de registos", default: config.experiments.includes("forward-message") },
-                    { label: "Convite de regresso", value: "reinvite", description: "Incluir na mensagem privada um convite para regressar", default: config.experiments.includes("reinvite") },
-                    { label: "Aplicar também timeout", value: "timeout-first", description: "Aplicar timeout de 1 hora para limitar atividade após regressar", default: config.experiments.includes("timeout-first") },
+                    HAS_MESSAGE_INTENT && { label: "Reencaminhar mensagem", value: "forward-message", description: "Enviar a mensagem detetada para os registos", default: config.experiments.includes("forward-message") },
+                    { label: "Convite de regresso", value: "reinvite", description: "Incluir um convite na mensagem privada", default: config.experiments.includes("reinvite") },
+                    { label: "Aplicar também timeout", value: "timeout-first", description: "Aplicar timeout de 1 hora após o regresso", default: config.experiments.includes("timeout-first") },
                     { label: "Aviso no canal", value: "warning-msg", description: "Publicar um aviso no canal armadilha", default: !config.experiments.includes("no-warning-msg") },
-                    { label: "Mensagem privada", value: "dm", description: "Enviar uma mensagem privada a quem acionou a armadilha", default: !config.experiments.includes("no-dm") },
+                    { label: "Mensagem privada", value: "dm", description: "Avisar por privado quem acionou a armadilha", default: !config.experiments.includes("no-dm") },
                 ] satisfies (APISelectMenuOption | false)[]).filter(e => !!e);
 
                 const experiments = ([
-                    { label: "💡 Apagar apenas mensagens mais recentes", value: "only-recent-delete", description: "Apagar apenas as mensagens dos últimos 15 minutos, em vez de 1 hora", default: config.experiments.includes("only-recent-delete") },
-                    { label: "Manter canal ativo", value: "channel-warmer", description: "Manter o canal armadilha ativo (diariamente)", default: config.experiments.includes("channel-warmer") },
-                    { label: "Nome aleatório do canal", value: "random-channel-name", description: "Alterar diariamente o nome do canal armadilha", default: config.experiments.includes("random-channel-name") },
-                    { label: "Nome aleatório do canal (caótico)", value: "random-channel-name-chaos", description: "Alterar diariamente o nome do canal para caracteres aleatórios", default: config.experiments.includes("random-channel-name-chaos") },
-                    { label: "💡 Vários canais armadilha", value: "many-honeypots", description: "Permitir vários canais; depois de guardar, executa novamente /vulto-guard para os configurar", default: config.experiments.includes("many-honeypots") },
-                    hasHoneypotHistory && { label: "⚙️ Recriar canal", value: "recreate-channel", description: "Recriar diariamente o canal; as mensagens não são preservadas", default: config.experiments.includes("recreate-channel") },
-                    HAS_MESSAGE_INTENT && hasHoneypotHistory && { label: "⚙️ Garantir eliminação de mensagens", value: "ensure-msg-delete", description: "Procurar e apagar mensagens restantes 2 minutos após a moderação", default: config.experiments.includes("ensure-msg-delete") },
+                    { label: "💡 Apagar apenas mensagens mais recentes", value: "only-recent-delete", description: "Apagar 15 minutos de mensagens, em vez de 1 hora", default: config.experiments.includes("only-recent-delete") },
+                    { label: "Manter canal ativo", value: "channel-warmer", description: "Manter o canal armadilha ativo diariamente", default: config.experiments.includes("channel-warmer") },
+                    { label: "Nome aleatório do canal", value: "random-channel-name", description: "Alterar diariamente o nome do canal", default: config.experiments.includes("random-channel-name") },
+                    { label: "Nome aleatório do canal (caótico)", value: "random-channel-name-chaos", description: "Usar diariamente um nome aleatório", default: config.experiments.includes("random-channel-name-chaos") },
+                    { label: "💡 Vários canais armadilha", value: "many-honeypots", description: "Permitir vários canais; executa novamente /vulto-guard para os configurar", default: config.experiments.includes("many-honeypots") },
+                    hasHoneypotHistory && { label: "⚙️ Recriar canal", value: "recreate-channel", description: "Recriar o canal diariamente; as mensagens não são mantidas", default: config.experiments.includes("recreate-channel") },
+                    HAS_MESSAGE_INTENT && hasHoneypotHistory && { label: "⚙️ Garantir eliminação de mensagens", value: "ensure-msg-delete", description: "Apagar mensagens restantes 2 minutos após a moderação", default: config.experiments.includes("ensure-msg-delete") },
                 ] satisfies (APISelectMenuOption | false)[]).filter(e => !!e);
 
                 const modal: APIModalInteractionResponseCallbackData = {
@@ -68,7 +68,7 @@ const handler: EventHandler<GatewayDispatchEvents.InteractionCreate> = {
                         {
                             type: ComponentType.Label,
                             label: `Canal${manyHoneypots ? "is" : ""} armadilha`,
-                            description: `Qualquer mensagem ${manyHoneypots ? "nestes canais" : "neste canal"} desencadeia a ação de moderação configurada.`,
+                            description: "Mensagens no canal armadilha acionam a ação configurada.",
                             component: {
                                 type: ComponentType.ChannelSelect,
                                 custom_id: "honeypot_channel",
@@ -83,7 +83,7 @@ const handler: EventHandler<GatewayDispatchEvents.InteractionCreate> = {
                         {
                             type: ComponentType.Label,
                             label: "Canal privado de registos",
-                            description: "Obrigatório. Escolhe um canal visível apenas à equipa para registar mensagens, IDs e ações de moderação.",
+                            description: "Obrigatório: seleciona um canal privado para os registos da equipa.",
                             component: {
                                 type: ComponentType.ChannelSelect,
                                 custom_id: "log_channel",
@@ -98,12 +98,12 @@ const handler: EventHandler<GatewayDispatchEvents.InteractionCreate> = {
                         {
                             type: ComponentType.Label,
                             label: "Ação de moderação",
-                            description: "O que deve acontecer ao autor da mensagem?",
+                            description: "Ação aplicada ao autor da mensagem.",
                             component: {
                                 type: ComponentType.RadioGroup,
                                 custom_id: "honeypot_action",
                                 options: [
-                                    { label: "Softban (recomendado)", value: "softban", description: "Banir e desbanir imediatamente para apagar mensagens da última hora", default: config.action === "softban" || (config.action as any) === "kick" || !config.action || !config.log_channel_id },
+                                    { label: "Softban (recomendado)", value: "softban", description: "Banir e desbanir para apagar mensagens da última hora", default: config.action === "softban" || (config.action as any) === "kick" || !config.action || !config.log_channel_id },
                                     { label: "Banimento permanente", value: "ban", description: "Banir permanentemente e apagar mensagens da última hora", default: config.action === "ban" },
                                     { label: "Desativado", value: "disabled", default: config.action === "disabled" && !!config.log_channel_id }
                                 ],
