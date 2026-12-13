@@ -2,9 +2,9 @@ import { ApplicationCommandType, ApplicationIntegrationType, InteractionContextT
 
 export const commandsPayload: RESTPutAPIApplicationCommandsJSONBody = [
     {
-        // this command opens a modal for configuring the honeypot
-        name: "honeypot",
-        description: "Configure/setup the honeypot channel and its settings",
+        // Abre a configuração principal do Vulto Guard.
+        name: "vulto-guard",
+        description: "Configurar os canais armadilha e as ações de moderação",
         type: ApplicationCommandType.ChatInput,
         options: [],
         default_member_permissions:
@@ -13,9 +13,9 @@ export const commandsPayload: RESTPutAPIApplicationCommandsJSONBody = [
         contexts: [InteractionContextType.Guild],
     },
     {
-        // this command opens a modal for configuring the messages
-        name: "honeypot-messages",
-        description: "Configure the honeypot messages that the bot sends",
+        // Abre a configuração das mensagens do Vulto Guard.
+        name: "vulto-mensagens",
+        description: "Configurar avisos, mensagens privadas e registos",
         type: ApplicationCommandType.ChatInput,
         options: [],
         default_member_permissions:
@@ -25,7 +25,7 @@ export const commandsPayload: RESTPutAPIApplicationCommandsJSONBody = [
     },
     {
         name: "stats",
-        description: "See statistics for all servers using honeypot",
+        description: "Consultar estatísticas de moderação do Vulto Guard",
         type: ApplicationCommandType.ChatInput,
         options: [],
         contexts: [InteractionContextType.BotDM],

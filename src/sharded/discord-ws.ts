@@ -7,7 +7,7 @@ import type { WsBotConfig, WsEventPriority, WsEvents } from "../utils/discord-pr
 // https://github.com/RiskyMH/discord-proxy compatible gateway server
 // Doesn't implement the full feature set, but enough to get honeypot working without needing the full proxy 
 
-process.title = "Honeypot Bot (riskymh.dev) - Websocket Shard Worker";
+process.title = "Vulto Guard - WebSocket Shard Worker";
 
 process.on('uncaughtException', (err) => console.error(`Unhandled Exception: ${err}`));
 process.on('unhandledRejection', (reason, promise) => console.error(`Unhandled Rejection at: ${promise}, reason: ${reason}`));

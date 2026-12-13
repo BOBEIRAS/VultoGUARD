@@ -1,14 +1,7 @@
-import { type RESTPostAPIChannelMessageJSONBody, MessageFlags, ComponentType, ButtonStyle, type APIUser, type APIComponentInContainer, type PartialAPIMessageInteractionGuildMember, type APIThumbnailComponent } from "discord-api-types/v10";
+import { type RESTPostAPIChannelMessageJSONBody, MessageFlags, ComponentType, ButtonStyle, type APIUser, type APIComponentInContainer, type PartialAPIMessageInteractionGuildMember } from "discord-api-types/v10";
 import type { HoneypotConfig } from "./db";
 import { getDiscordDate, getDiscordDateMention } from "./tools";
-import { CUSTOM_EMOJI_ID } from "./constants";
-
-const honeypotThumbnail: APIThumbnailComponent = {
-  type: ComponentType.Thumbnail,
-  media: {
-    url: "https://honeypot.riskymh.dev/honeypot.png"
-  }
-}
+const VULTO_RED = 0xE11D48;
 
 export function honeypotWarningMessage(
   moderatedCount: number = 0,
@@ -16,10 +9,10 @@ export function honeypotWarningMessage(
   customText?: string | null
 ): RESTPostAPIChannelMessageJSONBody {
   const actionTextMap = {
-    ban: { text: 'an immediate ban', label: 'Bans' },
-    softban: { text: 'a softban', label: 'Kicks' },
-    kick: { text: 'a softban', label: 'Kicks' },
-    disabled: { text: 'no action (honeypot is disabled)', label: 'Triggers' }
+    ban: { text: 'banimento permanente imediato', label: 'Banimentos' },
+    softban: { text: 'softban imediato (banimento e remoção das mensagens recentes)', label: 'Softbans' },
+    kick: { text: 'softban imediato (banimento e remoção das mensagens recentes)', label: 'Softbans' },
+    disabled: { text: 'nenhuma ação (proteção desativada)', label: 'Deteções' }
   };
   const { text: actionText, label: labelText } = actionTextMap[action] || actionTextMap.ban!;
   const { text: messageText, imageUrls } = customText ? extractPossibleImages(customText) : { text: null, imageUrls: null };
@@ -30,15 +23,12 @@ export function honeypotWarningMessage(
     components: [
       {
         type: ComponentType.Container,
+        accent_color: VULTO_RED,
         components: ([
           (messageText || !imageUrls) ? {
-            type: ComponentType.Section,
-            components: [{
-              type: ComponentType.TextDisplay,
-              content: messageText?.replace(/\{\{action(:text)?\}\}/g, actionText)
-                || `## DO NOT SEND MESSAGES IN THIS CHANNEL\n\nThis channel is used to catch spam bots. Any messages sent here will result in **${actionText}**.`
-            }],
-            accessory: honeypotThumbnail
+            type: ComponentType.TextDisplay,
+            content: messageText?.replace(/\{\{action(:text)?\}\}/g, actionText)
+              || `## ⚠️ CANAL ARMADILHA ANTI-SPAM\n\nNão envies mensagens aqui. Qualquer mensagem enviada neste canal resultará em **${actionText}**, por suspeita de conta comprometida ou bot de spam.`
           } as const : null,
           (imageUrls && imageUrls.length > 0) ? {
             type: ComponentType.MediaGallery,
@@ -53,7 +43,7 @@ export function honeypotWarningMessage(
                 label: `${labelText}: ${moderatedCount.toLocaleString()}`,
                 custom_id: "moderated_count_button",
                 // disabled: true,
-                emoji: { name: "🍯" }
+                emoji: { name: "🛡️" }
               }
             ]
           }
@@ -63,52 +53,42 @@ export function honeypotWarningMessage(
   };
 }
 
-export const defaultHoneypotWarningMessage = "## DO NOT SEND MESSAGES IN THIS CHANNEL\n\nThis channel is used to catch spam bots. Any messages sent here will result in **{{action:text}}**.";
+export const defaultHoneypotWarningMessage = "## ⚠️ CANAL ARMADILHA ANTI-SPAM\n\nNão envies mensagens aqui. Qualquer mensagem enviada neste canal resultará em **{{action:text}}**, por suspeita de conta comprometida ou bot de spam.";
 
 const pastTenseActionText = {
-  ban: 'banned',
-  kick: 'kicked',
-  softban: 'kicked',
-  disabled: '???it is disabled???'
+  ban: 'banimento permanente',
+  kick: 'softban',
+  softban: 'softban',
+  disabled: 'nenhuma ação (proteção desativada)'
 } as const
 export function honeypotUserDMMessage(userId: string, action: HoneypotConfig["action"], guildName: string, discoverableLink: string | undefined, link: string, reinviteUrl: string | null, isAdmin = false, customText?: string | null): RESTPostAPIChannelMessageJSONBody {
-  const actionText = pastTenseActionText[action] || '???unknown action???';
+  const actionText = pastTenseActionText[action] || 'ação desconhecida';
 
   let containerComponents: APIComponentInContainer[] = []
   if (!customText) {
     containerComponents = [
       {
-        type: ComponentType.Section,
-        components: [
-          {
-            type: ComponentType.TextDisplay,
-            content: `## Honeypot Triggered\nHey <@${userId}>, you have been **${actionText}** from **${discoverableLink ? `[${guildName}](${discoverableLink})` : guildName}** for sending a message in the [honeypot](${link}) channel.`
-              + "\n\nThis may have happened if someone gained access to your account through malware, stolen sessions or leaked passwords. Please [recover your account](https://honeypot.riskymh.dev/blog/discord-account-hacked-recovery), scan your device and reinstall your OS if needed."
-          },
-          ...(reinviteUrl ? [{
-            type: ComponentType.TextDisplay,
-            content: `You can rejoin via ${reinviteUrl}`
-          }] as const : []),
-        ],
-        accessory: honeypotThumbnail,
+        type: ComponentType.TextDisplay,
+        content: `## Vulto Guard — ação de moderação\nOlá <@${userId}>, foi aplicada a ação **${actionText}** à tua conta no servidor **${discoverableLink ? `[${guildName}](${discoverableLink})` : guildName}** por teres enviado uma mensagem no [canal armadilha](${link}).`
+          + "\n\nSe não reconheces esta atividade, a tua conta poderá estar comprometida. Altera a palavra-passe, termina sessões desconhecidas e ativa a autenticação de dois fatores. Contacta a equipa de moderação deste servidor se precisares de ajuda."
       },
+      ...(reinviteUrl ? [{
+        type: ComponentType.TextDisplay,
+        content: `Podes voltar a entrar através deste convite: ${reinviteUrl}`
+      }] as const : []),
     ]
   } else {
     const { text: messageText, imageUrls } = extractPossibleImages(customText);
     if (messageText) containerComponents.push({
-      type: ComponentType.Section,
-      components: [{
-        type: ComponentType.TextDisplay,
-        content: messageText
-          .replace(/\{\{action(:text)?\}\}/g, actionText)
-          .replace(/\{\{server:name:?\}\}/g, guildName)
-          .replace(/\{\{server:name:linked\}\}/g, discoverableLink ? `[${guildName}](${discoverableLink})` : guildName)
-          .replace(/\{\{honeypot:channel:link\}\}/g, link)
-          .replace(/\{\{server:public-link\}\}/g, discoverableLink || "https://discord.com/servers")
-          .replace(/\{\{reinvite:link\}\}/g, reinviteUrl || "*<invite link not available>*")
-          .replace(/\{\{user:mention\}\}/g, `<@${userId}>`)
-      }],
-      accessory: honeypotThumbnail
+      type: ComponentType.TextDisplay,
+      content: messageText
+        .replace(/\{\{action(:text)?\}\}/g, actionText)
+        .replace(/\{\{server:name:?\}\}/g, guildName)
+        .replace(/\{\{server:name:linked\}\}/g, discoverableLink ? `[${guildName}](${discoverableLink})` : guildName)
+        .replace(/\{\{honeypot:channel:link\}\}/g, link)
+        .replace(/\{\{server:public-link\}\}/g, discoverableLink || guildName)
+        .replace(/\{\{reinvite:link\}\}/g, reinviteUrl || "*<convite indisponível>*")
+        .replace(/\{\{user:mention\}\}/g, `<@${userId}>`)
     })
     if (imageUrls && imageUrls.length > 0) containerComponents.push({
       type: ComponentType.MediaGallery,
@@ -122,29 +102,29 @@ export function honeypotUserDMMessage(userId: string, action: HoneypotConfig["ac
     components: [
       {
         type: ComponentType.Container,
-        accent_color: 0xFFD700,
+        accent_color: VULTO_RED,
         components: [
           ...containerComponents,
           {
             type: ComponentType.TextDisplay,
-            content: `-# Automated message ${customText ? "customized by" : "sent on behalf of"} **${guildName}**. Replies are not monitored.`
+            content: `-# Mensagem automática ${customText ? "personalizada pela equipa de" : "enviada em nome de"} **${guildName}**. As respostas não são monitorizadas.`
           },
         ]
       },
       ...(isAdmin ? [{
         type: ComponentType.TextDisplay,
-        content: `-# This is an example message: as an admin you can’t be ${actionText}.`
+        content: `-# Esta é uma mensagem de exemplo: enquanto administrador, não podes ser alvo de ${actionText}.`
       }] as const : [])
     ]
   }
 }
 
-export const defaultHoneypotUserDMMessage = "## Honeypot Triggered\n\nHey {{user:mention}}, you have been **{{action:text}}** from **{{server:name}}** for sending a message in the [honeypot]({{honeypot:channel:link}}) channel."
-  + "\n\nThis may have happened if someone gained access to your account through malware, stolen sessions or leaked passwords. Please [recover your account](https://honeypot.riskymh.dev/blog/discord-account-hacked-recovery), scan your device and reinstall your OS if needed.";
-export const defaultHoneypotUserDMMessageReinvitePart = "\n\nYou can rejoin via {{reinvite:link}}";
+export const defaultHoneypotUserDMMessage = "## Vulto Guard — ação de moderação\n\nOlá {{user:mention}}, foi aplicada a ação **{{action:text}}** à tua conta no servidor **{{server:name}}** por teres enviado uma mensagem no [canal armadilha]({{honeypot:channel:link}})."
+  + "\n\nSe não reconheces esta atividade, a tua conta poderá estar comprometida. Altera a palavra-passe, termina sessões desconhecidas e ativa a autenticação de dois fatores. Contacta a equipa de moderação deste servidor se precisares de ajuda.";
+export const defaultHoneypotUserDMMessageReinvitePart = "\n\nPodes voltar a entrar através deste convite: {{reinvite:link}}";
 
-export function logActionMessage(user: Partial<APIUser> & { id: string }, member: PartialAPIMessageInteractionGuildMember | null, honeypotChannelId: string, action: HoneypotConfig["action"], customText?: string | null, moderatedCount: number = 0): RESTPostAPIChannelMessageJSONBody {
-  const actionText = pastTenseActionText[action] || '???unknown action???';
+export function logActionMessage(user: Partial<APIUser> & { id: string }, member: PartialAPIMessageInteractionGuildMember | null, honeypotChannelId: string, action: HoneypotConfig["action"], customText?: string | null, moderatedCount: number = 0, messageContent?: string): RESTPostAPIChannelMessageJSONBody {
+  const actionText = pastTenseActionText[action] || 'ação desconhecida';
   const mention = `<@${user.id}>`;
   const channelMention = `<#${honeypotChannelId}>`;
 
@@ -154,10 +134,11 @@ export function logActionMessage(user: Partial<APIUser> & { id: string }, member
     "user:name": user?.username || user.id,
     "user:global-name": user?.global_name || user?.username || user.id,
     "user:created": () => getDiscordDateMention(getDiscordDate(user.id)),
-    "member:name": member?.nick || "*none*",
-    "member:nickname": member?.nick || "*none*",
-    "member:joined": member?.joined_at ? () => getDiscordDateMention(new Date(member.joined_at!)) : "*unknown join date?*",
-    "member:roles": member?.roles?.length ? () => member.roles.map(id => `<@&${id}>`).join(", ") : "*no roles*",
+    "message:content": messageContent?.replace(/```/g, "'''").slice(0, 900) || "(conteúdo indisponível; ativa o intent Message Content no portal do Discord)",
+    "member:name": member?.nick || "*sem alcunha*",
+    "member:nickname": member?.nick || "*sem alcunha*",
+    "member:joined": member?.joined_at ? () => getDiscordDateMention(new Date(member.joined_at!)) : "*data desconhecida*",
+    "member:roles": member?.roles?.length ? () => member.roles.map(id => `<@&${id}>`).join(", ") : "*sem cargos*",
     "action": actionText,
     "action:text": actionText,
     "honeypot:channel": channelMention,
@@ -172,25 +153,27 @@ export function logActionMessage(user: Partial<APIUser> & { id: string }, member
       const value = replacements[key];
       if (value == null) return `{{${key}}}`;
       return typeof value === "function" ? value() : value;
-    }) ?? `${mention} was ${actionText} for triggering the honeypot in ${channelMention}\n` +
-    `-# User ID: \`${user.id}\` • Created: ${replacements["user:created"]()} • Joined: ${str(replacements["member:joined"])}`;
+    }) ?? `${mention} foi alvo de ${actionText} por escrever no canal armadilha ${channelMention}.\n` +
+    `-# ID do utilizador: \`${user.id}\` • Conta criada: ${replacements["user:created"]()} • Entrou no servidor: ${str(replacements["member:joined"])}\n` +
+    `**Mensagem detetada:**\n\`\`\`\n${replacements["message:content"]}\n\`\`\``;
+  const boundedText = text.slice(0, 1950);
 
   if (action !== 'ban') {
     // force disable all embeds
-    if (text.includes("<https://discord.com/users/")) {
+    if (boundedText.includes("<https://discord.com/users/")) {
       return {
         flags: MessageFlags.IsComponentsV2,
         allowed_mentions: {},
         components: [{
           type: ComponentType.TextDisplay,
-          content: text
+          content: boundedText
         }]
       };
     }
     return {
       flags: MessageFlags.SuppressEmbeds,
       allowed_mentions: {},
-      content: text
+      content: boundedText
     };
   }
 
@@ -202,12 +185,12 @@ export function logActionMessage(user: Partial<APIUser> & { id: string }, member
         type: ComponentType.Section,
         components: [{
           type: ComponentType.TextDisplay,
-          content: text
+          content: boundedText
         }],
         accessory: {
           type: ComponentType.Button,
           style: ButtonStyle.Secondary,
-          label: "Unban",
+          label: "Anular banimento",
           custom_id: `unban:${user.id}`,
         }
       }
@@ -215,7 +198,7 @@ export function logActionMessage(user: Partial<APIUser> & { id: string }, member
   }
 }
 
-export const defaultLogActionMessage = "{{user:mention}} was {{action:text}} for triggering the honeypot in {{honeypot:channel:mention}}\n-# User ID: `{{user:id}}` • Created: {{user:created}} • Joined: {{member:joined}}";
+export const defaultLogActionMessage = "{{user:mention}} foi alvo de {{action:text}} por escrever no canal armadilha {{honeypot:channel:mention}}.\n-# ID do utilizador: `{{user:id}}` • Conta criada: {{user:created}} • Entrou no servidor: {{member:joined}}\n**Mensagem detetada:**\n```\n{{message:content}}\n```";
 
 
 const imageUrlRegex = /^https:\/\/[^\s\/]+\.[a-zA-Z]{2,}\/[^\s?#]*\.(?:png|jpg|jpeg|gif|webp|avif|mp4|mov)(?:[?#][^\s]*)?$/i;
@@ -245,91 +228,43 @@ export function statsMessage(globalStatsText: string, serverStatsText: string | 
     components: [
       {
         type: ComponentType.Container,
+        accent_color: VULTO_RED,
         components: [
           {
             type: ComponentType.TextDisplay,
-            content: "## What is a Honeypot?",
+            content: "## Vulto Guard — proteção anti-spam",
           },
           {
             type: ComponentType.TextDisplay,
-            content: "A **honeypot** is a channel used to detect unwanted activity.",
+            content: "Um **canal armadilha** ajuda a detetar atividade indesejada.",
           },
           {
             type: ComponentType.TextDisplay,
-            content: "Honeypot watches a channel that is visible to members but not intended for normal use. Spam bots and compromised accounts may send messages to it while scanning or posting across a server.",
+            content: "O Vulto Guard monitoriza um canal visível aos membros, mas que não deve ser usado para conversar. Bots de spam e contas comprometidas podem enviar mensagens nesse canal durante ataques ao servidor.",
           },
           {
             type: ComponentType.TextDisplay,
-            content: "When a message is sent to the honeypot channel, Honeypot can automatically remove the user by banning or kicking them.",
-          },
-          {
-            type: ComponentType.ActionRow,
-            components: [
-              {
-                type: ComponentType.Button,
-                url: "https://discord.com/oauth2/authorize?client_id=1450060292716494940",
-                style: ButtonStyle.Link,
-                label: "Invite Bot",
-                emoji: { name: "honeypot", id: CUSTOM_EMOJI_ID }
-              },
-              {
-                type: ComponentType.Button,
-                url: "https://honeypot.riskymh.dev/docs",
-                style: ButtonStyle.Link,
-                label: "Documentation"
-              },
-              {
-                type: ComponentType.Button,
-                url: "https://honeypot.riskymh.dev",
-                style: ButtonStyle.Link,
-                label: "honeypot.riskymh.dev"
-              },
-            ]
+            content: "Quando alguém escreve no canal armadilha, o Vulto Guard pode aplicar automaticamente um softban ou banimento permanente, consoante a configuração da equipa.",
           },
         ],
       },
       {
         type: ComponentType.Container,
+        accent_color: VULTO_RED,
         components: [
           {
-            type: ComponentType.Section,
-            components: [
-              {
-                type: ComponentType.TextDisplay,
-                content: "## Honeypot Statistics",
-              },
-              {
-                type: ComponentType.TextDisplay,
-                content: serverStatsText ? `**Server Stats:**\n${serverStatsText}`
-                  : userStatsText ? `**User Stats:**\n${userStatsText}`
-                    : "*No server or user stats available.*",
-              },
-            ],
-            accessory: honeypotThumbnail,
+            type: ComponentType.TextDisplay,
+            content: "## Estatísticas do Vulto Guard",
           },
           {
             type: ComponentType.TextDisplay,
-            content: "**Global Stats:**\n" + globalStatsText,
+            content: serverStatsText ? `**Estatísticas do servidor:**\n${serverStatsText}`
+              : userStatsText ? `**As tuas estatísticas:**\n${userStatsText}`
+                : "*Não há estatísticas disponíveis.*",
           },
           {
-            type: ComponentType.Section,
-            components: [
-              {
-                type: ComponentType.TextDisplay,
-                content: `-# I wonder when this counter will stop increasing...\n-# ${[
-                  "Apparently, there is still plenty of spam to catch.",
-                  "That's a lot of spam messages caught so far.",
-                  "There is, unfortunately, no shortage of spam.",
-                  "Somehow, people are still finding the honeypot.",
-                ][Math.floor(Math.random() * 4)]}`,
-              }
-            ],
-            accessory: {
-              type: ComponentType.Button,
-              url: "https://honeypot.riskymh.dev/#stats",
-              style: ButtonStyle.Link,
-              label: "Live Stats"
-            }
+            type: ComponentType.TextDisplay,
+            content: "**Estatísticas globais:**\n" + globalStatsText,
           },
         ],
       },

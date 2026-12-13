@@ -30,4 +30,4 @@ COPY --from=builder /app/dist/stats-api ./stats-api
 EXPOSE 3000
 ENV NODE_ENV=production
 
-CMD ["./stats-api", "--title=Honeypot-Stats"]
+CMD ["./stats-api", "--title=Vulto-Guard-Stats"]

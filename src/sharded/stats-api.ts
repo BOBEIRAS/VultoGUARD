@@ -52,19 +52,19 @@ const server = Bun.serve({
         "/ws": {
             GET: (req, server) => {
                 if (server.upgrade(req)) return
-                return new Response("Upgrade failed", { status: 500 });
+                return new Response("Falha ao iniciar a ligação WebSocket.", { status: 500 });
             },
         },
         "/live": {
             GET: new Response(`
                 <html>
                     <head>
-                        <title>Honeypot Stats</title>
+                        <title>Estatísticas do Vulto Guard</title>
                         <meta name="color-scheme" content="light dark">
                     </head>
                     <body>
-                        <h1>Honeypot Stats</h1>
-                        <pre id="stats">Loading...</pre>
+                        <h1>Estatísticas do Vulto Guard</h1>
+                        <pre id="stats">A carregar...</pre>
                         <script>
                             const statsEl = document.getElementById("stats");
                             const ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws");
@@ -73,7 +73,7 @@ const server = Bun.serve({
                                 statsEl.textContent = JSON.stringify(data, null, 2);
                             };
                             ws.onclose = () => {
-                                statsEl.textContent = "Connection lost, reconnecting...";
+                                statsEl.textContent = "Ligação perdida. A tentar restabelecer...";
                                 setTimeout(() => {
                                     location.reload();
                                 }, 1000);

@@ -2,7 +2,6 @@ import type { API } from "@discordjs/core";
 import type { API as API2 } from "@discordjs/core/http-only";
 import { MessageFlags, RESTJSONErrorCodes, type RESTPostAPIChannelMessageJSONBody } from "discord-api-types/v10";
 import randomChannelNames from "../utils/random-channel-names.yaml";
-import { CUSTOM_EMOJI } from "../utils/constants";
 import type { Cron } from "./crons";
 import { DiscordAPIError } from "@discordjs/rest";
 import { calculateShardId } from "@discordjs/util";
@@ -23,7 +22,7 @@ function currentShardUTC(now = new Date()): number {
 
 export async function channelWarmerExperiment(api: API | API2, guildId: string, channelId: string, webhook?: HoneypotWebhook) {
     const body = {
-        content: `Keeping the honeypot channel active! ${CUSTOM_EMOJI}`,
+        content: "🛡️",
         allowed_mentions: {},
         flags: MessageFlags.SuppressNotifications,
         nonce: Bun.hash(`${channelId}:channel-warmer`).toString(16),
@@ -50,7 +49,7 @@ export async function channelWarmerExperiment(api: API | API2, guildId: string, 
 
 export async function deleteChannelWarmerMessages(api: API | API2, channelId: string, webhook?: HoneypotWebhook): Promise<number> {
     const messages = await api.channels.getMessages(channelId, { limit: 100 }).catch(() => []);
-    const messagesToDelete = messages.filter(m => m.author.bot && m.content?.includes("Keeping the honeypot channel active!"));
+    const messagesToDelete = messages.filter(m => m.author.bot && m.content === "🛡️");
 
     const promises = await Promise.allSettled(messagesToDelete.map(m => {
         if (webhook && m.webhook_id === webhook.webhook_id) {
@@ -79,7 +78,7 @@ export async function randomChannelNameExperiment(api: API | API2, guildId: stri
     await api.channels.edit(
         channelId,
         { name: newName },
-        { reason: "Random channel name experiment" + (isChaos ? " (chaos edition)" : "") }
+        { reason: "Vulto Guard: alteração do nome do canal armadilha" + (isChaos ? " (modo caótico)" : "") }
     );
 }
 
@@ -100,7 +99,7 @@ async function channelRecreateExperiment(api: API | API2, guildId: string, chann
         newName = randomNames[Math.floor(Math.random() * randomNames.length)];
     }
 
-    const newChannel = await api.guilds.createChannel(guildId, newName ? { ...channelInfo, name: newName } : channelInfo, { reason: "Channel recreate experiment" });
+    const newChannel = await api.guilds.createChannel(guildId, newName ? { ...channelInfo, name: newName } : channelInfo, { reason: "Vulto Guard: recriação do canal armadilha" });
     let msgId = null as string | null;
     try {
         if (!config.experiments.includes("no-warning-msg")) {
@@ -114,7 +113,7 @@ async function channelRecreateExperiment(api: API | API2, guildId: string, chann
         } else {
             // just so it has has actually had a message there
             const msg = await api.channels.createMessage(newChannel.id, {
-                content: `New honeypot channel! ${CUSTOM_EMOJI}`,
+                content: "🛡️",
                 allowed_mentions: {},
                 flags: MessageFlags.SuppressNotifications,
                 nonce: Bun.hash(`${newChannel.id}:channel-recreate-warning`).toString(16),
@@ -127,7 +126,7 @@ async function channelRecreateExperiment(api: API | API2, guildId: string, chann
         // its not the end of the day if we can't resend
     }
     try {
-        await api.channels.delete(channelId, { reason: "Channel recreate experiment (replaced with new channel)" });
+        await api.channels.delete(channelId, { reason: "Vulto Guard: canal armadilha substituído durante a recriação" });
     } catch (err) {
         if (err instanceof DiscordAPIError && (err.code === RESTJSONErrorCodes.UnknownChannel)) {
             // channel was already deleted, so no need to send a message
@@ -135,7 +134,7 @@ async function channelRecreateExperiment(api: API | API2, guildId: string, chann
         } else {
             console.log(`Error occurred while deleting channel (recreate experiment): ${err}`);
             api.channels.createMessage(channelId, {
-                content: `⚠️ This channel was supposed to be deleted and replaced with <#${newChannel.id}> for the "Channel Recreate" experiment, but I was unable to delete it. This is no longer a watched honeypot channel.`,
+                content: `⚠️ Este canal devia ter sido substituído por <#${newChannel.id}>, mas não foi possível apagá-lo. Este canal já não está a ser monitorizado pelo Vulto Guard.`,
                 allowed_mentions: {},
                 flags: MessageFlags.SuppressNotifications,
                 nonce: Bun.hash(`${newChannel.id}:channel-recreate-delete-failed`).toString(16),
@@ -202,7 +201,7 @@ const cron: Cron = {
                         // there is no way that we can send msg in honeypot channel (as discovered above)
                         if (config.log_channel_id && (discordErrorCode === RESTJSONErrorCodes.MissingAccess || discordErrorCode === RESTJSONErrorCodes.MissingPermissions)) {
                             await api.channels.createMessage(config.log_channel_id, {
-                                content: `⚠️ There was a problem sending a message to the <#${channelId}> channel for the "Channel Warmer" experiment. Please check my permissions.`,
+                                content: `⚠️ Ocorreu um problema ao enviar uma mensagem para <#${channelId}> com a opção "Manter canal ativo". Confirma as minhas permissões.`,
                                 allowed_mentions: {},
                                 nonce: Bun.hash(`${channelId}:channel-warmer-failed`).toString(16),
                                 enforce_nonce: true,
@@ -255,7 +254,7 @@ const cron: Cron = {
                         // so if there isnt a seperate log channel, no point sending a message that will always fail
                         if ((discordErrorCode !== RESTJSONErrorCodes.MissingAccess && discordErrorCode !== RESTJSONErrorCodes.UnknownChannel) || config.log_channel_id) {
                             await api.channels.createMessage(config.log_channel_id || channelId, {
-                                content: `⚠️ There was a problem updating the <#${channelId}> channel for the "Random Channel Name" experiment. Please check my permissions.`,
+                                content: `⚠️ Ocorreu um problema ao atualizar o nome de <#${channelId}>. Confirma as minhas permissões.`,
                                 allowed_mentions: {},
                                 nonce: Bun.hash(`${channelId}:random-channel-name-failed`).toString(16),
                                 enforce_nonce: true,
@@ -303,7 +302,7 @@ const cron: Cron = {
                         }
 
                         await api.channels.createMessage(config.log_channel_id || channel.channel_id, {
-                            content: `⚠️ There was a problem recreating the <#${channel.channel_id}> channel for the "Channel Recreate" experiment. Please check my permissions - A common issue is permission overwrites that the bot may not have to create itself as a member.`,
+                            content: `⚠️ Ocorreu um problema ao recriar <#${channel.channel_id}>. Confirma as minhas permissões; uma causa comum são sobrescritas de permissões que impedem o bot de se adicionar como membro.`,
                             allowed_mentions: {},
                             nonce: Bun.hash(`${channel.channel_id}:channel-recreate-failed`).toString(16),
                             enforce_nonce: true,

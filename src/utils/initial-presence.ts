@@ -3,8 +3,8 @@ import { ActivityType, PresenceUpdateStatus, type GatewayPresenceUpdateData } fr
 const initialPresence = {
     since: null,
     activities: [{
-        name: "#honeypot",
-        state: "Watching #honeypot for bots",
+        name: "Vulto Guard",
+        state: "A proteger o servidor Vulto",
         type: ActivityType.Custom,
     }],
     status: PresenceUpdateStatus.Online,

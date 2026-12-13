@@ -3,11 +3,11 @@ import type { EventHandler } from "./events";
 import type { API } from "@discordjs/core";
 import type { API as API2 } from "@discordjs/core/http-only";
 import { addToEnsureMsgDeleteQueue, getDmChannelCache, getGuildInfo, setDmChannelCache, unsetIsAlreadyModerating, upsertIsAlreadyModerating } from "../utils/cache";
-import { CUSTOM_EMOJI_ID, HAS_MESSAGE_INTENT } from "../utils/constants";
+import { HAS_MESSAGE_INTENT } from "../utils/constants";
 import { honeypotUserDMMessage, honeypotWarningMessage, logActionMessage } from "../utils/messages";
 import { DiscordAPIError, HTTPError } from "@discordjs/rest";
 import { styleText } from "node:util";
-import { getDiscordDate, reduceMapSize, reduceSetSize } from "../utils/tools";
+import { getDiscordDate, getDiscordDateMention, reduceMapSize, reduceSetSize } from "../utils/tools";
 import type { HoneypotConfig, HoneypotChannel } from "../utils/db";
 
 
@@ -26,11 +26,12 @@ const handler: EventHandler<GatewayDispatchEvents.MessageCreate> = {
                 msgType: message.type,
                 fullMember: message.interaction?.member,
                 fullUser: message.interaction_metadata.user,
+                messageContent: message.content,
             }, api, db, redis, gateway);
         }
 
-        // if it's a normal message, only trigger if it's not a bot (to avoid spam as we trust actual bots more)
-        if (!message.author.bot && !message.author.system) {
+        // Ignore only this bot and system messages; other bot accounts can also deliver spam.
+        if (message.author.id !== applicationId && !message.author.system) {
             if (ignoredMessageTypes.has(message.type)) return;
             return await onMessage({
                 userId: message.author.id,
@@ -40,6 +41,7 @@ const handler: EventHandler<GatewayDispatchEvents.MessageCreate> = {
                 msgType: message.type,
                 fullMember: message.member,
                 fullUser: message.author,
+                messageContent: message.content,
             }, api, db, redis, gateway);
         }
 
@@ -60,8 +62,8 @@ const handler: EventHandler<GatewayDispatchEvents.MessageCreate> = {
 };
 
 const onMessage = async (
-    { userId, channelId, guildId, messageId, threadId, msgType, fullUser, fullMember }
-        : { userId: string, channelId: string, guildId: string, messageId?: string, threadId?: string, msgType?: MessageType, fullUser?: APIUser, fullMember?: PartialAPIMessageInteractionGuildMember },
+    { userId, channelId, guildId, messageId, threadId, msgType, fullUser, fullMember, messageContent }
+        : { userId: string, channelId: string, guildId: string, messageId?: string, threadId?: string, msgType?: MessageType, fullUser?: APIUser, fullMember?: PartialAPIMessageInteractionGuildMember, messageContent?: string },
     api: API | API2,
     db: typeof import("../utils/db"),
     redis?: Bun.RedisClient,
@@ -140,7 +142,7 @@ const onMessage = async (
 
         const moderatedCount = await db.getModeratedCount(guildId, channels.length > 1 ? matchedChannel.channel_id : null);
         await Promise.all([
-            logMessage(api, db, config, userId, guildId, matchedChannel, customMessages.log_message, moderatedCount, failed, permissionSkip, fullUser, fullMember, messageId),
+            logMessage(api, db, config, userId, guildId, matchedChannel, customMessages.log_message, moderatedCount, failed, permissionSkip, fullUser, fullMember, messageId, messageContent),
             updateWarning(api, db, config, matchedChannel, moderatedCount, customMessages.warning_message, guildId),
             HAS_MESSAGE_INTENT && config.experiments.includes("ensure-msg-delete") && failed === false
                 ? addToEnsureMsgDeleteQueue(userId, guildId, redis) : null,
@@ -166,7 +168,7 @@ async function executeAction(
                 guildId,
                 userId,
                 { delete_message_seconds: deleteMessageSeconds },
-                { reason: "Triggered honeypot -> ban" }
+                { reason: "Vulto Guard: mensagem enviada no canal armadilha (banimento)" }
             );
             Bun.sleep(150).then(() => preActionAbort.abort());
         } else if (config.action === 'softban' || (config.action as string) === 'kick') {
@@ -174,7 +176,7 @@ async function executeAction(
                 guildId,
                 userId,
                 { delete_message_seconds: deleteMessageSeconds },
-                { reason: "Triggered honeypot -> softban (kick) 1/2" }
+                { reason: "Vulto Guard: mensagem enviada no canal armadilha (softban 1/2)" }
             );
             Bun.sleep(150).then(() => preActionAbort.abort());
             try {
@@ -182,7 +184,7 @@ async function executeAction(
                 await api.guilds.unbanUser(
                     guildId,
                     userId,
-                    { reason: "Triggered honeypot -> softban (kick) 2/2" }
+                    { reason: "Vulto Guard: mensagem enviada no canal armadilha (softban 2/2)" }
                 );
             } catch (err) {
                 if (err instanceof DiscordAPIError && err.code === RESTJSONErrorCodes.UnknownBan) {
@@ -279,7 +281,7 @@ function emojiReactAcknowledgement(api: API | API2, channelId: string, messageId
     return api.channels.addMessageReaction(
         channelId,
         messageId,
-        `honeypot:${CUSTOM_EMOJI_ID}`,
+        "🛡️",
         { signal: AbortSignal.timeout(1000), rejectOnRateLimit: true }
     ).catch(() => null);
 }
@@ -319,7 +321,7 @@ async function maybeForwardMessage(api: API | API2, guildId: string, channelId: 
         const discordApiError = err instanceof DiscordAPIError ? err : null;
         if (discordApiError && discordApiError.code === RESTJSONErrorCodes.CannotReferenceAMessageWithoutPermissionToReadMessageHistory) {
             api.channels.createMessage(config.log_channel_id!, {
-                content: `Would forward https://discord.com/channels/${guildId}/${channelId}/${messageId}, but the bot doesn't have permission to Read Message History in that channel.`,
+                content: `Não foi possível reencaminhar a mensagem https://discord.com/channels/${guildId}/${channelId}/${messageId}; falta-me a permissão Ler histórico de mensagens nesse canal.`,
                 allowed_mentions: {},
                 nonce: Bun.hash(`${messageId}:forward-permission-warning`).toString(16),
                 enforce_nonce: true,
@@ -349,7 +351,7 @@ function maybeTimeoutMember(api: API | API2, guildId: string, userId: string, co
     if (!config.experiments.includes("timeout-first")) return;
     return api.guilds.editMember(guildId, userId,
         { communication_disabled_until: new Date(Date.now() + 3_600_000).toISOString() },
-        { reason: `Triggered honeypot -> timeout for 1hr before ${config.action}`, signal: preActionAbort, rejectOnRateLimit: true }
+        { reason: `Vulto Guard: timeout de 1 hora antes da ação ${config.action}`, signal: preActionAbort, rejectOnRateLimit: true }
     ).then(() => Bun.sleep(50))
         .catch(err => {
             if (err instanceof DiscordAPIError && (err.code === RESTJSONErrorCodes.MissingPermissions)) {
@@ -450,7 +452,8 @@ async function logMessage(
     permissionSkip: "owner" | "admin" | false,
     fullUser?: APIUser,
     fullMember?: PartialAPIMessageInteractionGuildMember,
-    messageId?: string
+    messageId?: string,
+    messageContent?: string
 ) {
     if (!config.log_channel_id && !permissionSkip && !failed) return;
     const nonce = Bun.hash(`${messageId || Date.now()}:log`).toString(16);
@@ -459,22 +462,25 @@ async function logMessage(
         return;
     }
 
+    const messageDetails = `\n-# ID do utilizador: \`${userId}\` • Conta criada: ${getDiscordDateMention(getDiscordDate(userId))}\n` +
+        `**Mensagem detetada:**\n\`\`\`\n${messageContent?.replace(/```/g, "'''").slice(0, 800) || "(conteúdo indisponível; ativa o intent Message Content no portal do Discord)"}\n\`\`\``;
+
     try {
         if (config.log_channel_id && !failed && !permissionSkip) {
             await api.channels.createMessage(config.log_channel_id, {
                 nonce, enforce_nonce: true,
-                ...logActionMessage(fullUser || { id: userId }, fullMember || null, matchedChannel.channel_id, config.action, customMessage, moderatedCount),
+                ...logActionMessage(fullUser || { id: userId }, fullMember || null, matchedChannel.channel_id, config.action, customMessage, moderatedCount, messageContent),
                 allowed_mentions: { parse: [AllowedMentionsTypes.User] },
             });
         } else if (permissionSkip) {
             await api.channels.createMessage(config.log_channel_id || matchedChannel.channel_id, {
-                content: `⚠️ User <@${userId}> triggered the honeypot, but they are ${permissionSkip === "owner" ? "the **server owner** so I cannot" : "a **server admin** so I won't"} ${config.action} them.\n-# In anycase **ensure my role is higher** than people's highest role and that I have **ban members** permission so I can ${config.action} for actual cases.`,
+                content: `⚠️ <@${userId}> escreveu no canal armadilha, mas é ${permissionSkip === "owner" ? "o **proprietário do servidor** e não posso" : "um **administrador do servidor** e não vou"} aplicar a ação **${config.action}**.\n-# Confirma que o meu cargo está acima dos cargos dos membros e que tenho a permissão Banir membros.${messageDetails}`,
                 allowed_mentions: { users: [userId], roles: [] },
                 nonce, enforce_nonce: true,
             });
         } else if (failed === "unban" && config.action === "softban") {
             await api.channels.createMessage(config.log_channel_id || matchedChannel.channel_id, {
-                content: `⚠️ User <@${userId}> triggered the honeypot, but I failed to **fully** softban them.\n-# They may still be banned but you can manually unban them in server settings.`,
+                content: `⚠️ <@${userId}> escreveu no canal armadilha, mas não consegui concluir o softban. O utilizador poderá continuar banido; podes remover o banimento nas definições do servidor.${messageDetails}`,
                 allowed_mentions: { users: [userId], roles: [] },
                 nonce, enforce_nonce: true,
             });
@@ -484,18 +490,18 @@ async function logMessage(
                 components: [
                     {
                         type: ComponentType.TextDisplay,
-                        content: `⚠️ User <@${userId}> triggered the honeypot, but I **failed** to ${config.action} them.`,
+                        content: `⚠️ <@${userId}> escreveu no canal armadilha, mas não consegui executar a ação **${config.action}**.${messageDetails}`,
                     },
                     {
                         type: ComponentType.Section,
                         components: [{
                             type: ComponentType.TextDisplay,
-                            content: `-# Please check my permissions to **ensure my role is higher** than their highest role and that I have **ban members** permission.`,
+                            content: `-# Confirma que o meu cargo está acima dos cargos do utilizador e que tenho a permissão Banir membros.\n${messageDetails}`,
                         }],
                         accessory: {
                             type: ComponentType.Button,
                             style: ButtonStyle.Secondary,
-                            label: "Troubleshoot",
+                            label: "Diagnosticar",
                             custom_id: `troubleshoot_ban:${userId}`,
                         }
                     }],
@@ -504,7 +510,7 @@ async function logMessage(
             });
         } else if (failed) {
             await api.channels.createMessage(config.log_channel_id || matchedChannel.channel_id, {
-                content: `⚠️ User <@${userId}> triggered the honeypot, but I **failed** to ${config.action} them.\n-# This could be due to a transient Discord issue, or something unexpected. Please check my permissions in any case.`,
+                content: `⚠️ <@${userId}> escreveu no canal armadilha, mas não consegui executar a ação **${config.action}**. Pode tratar-se de um problema temporário do Discord. Confirma as minhas permissões.${messageDetails}`,
                 allowed_mentions: { users: [userId], roles: [] },
                 nonce, enforce_nonce: true,
             });

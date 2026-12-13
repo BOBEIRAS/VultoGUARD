@@ -1,131 +1,37 @@
-# Legal for Honeypot Discord Bot
+# Vulto Guard — privacidade e termos de utilização
 
-> **Note:** This policy is subject to change. For material changes affecting data handling or user rights, an updated policy will be published here and/or announced in the support Discord server.
+**Última atualização: 13 de dezembro de 2026**
 
-**Official instance info**
+O Vulto Guard é uma instalação de bot Discord configurada pela equipa do servidor Vulto. Se alojas uma cópia modificada, o operador dessa cópia é responsável pelas respetivas práticas de dados e termos.
 
-- This Privacy Policy and Terms of Service apply only to the official Honeypot Discord bot operated by RiskyMH (https://riskymh.dev).  
-- The official bot’s invite link is: https://discord.com/oauth2/authorize?client_id=1450060292716494940  
-- The official bot’s user ID is: `1450060292716494940`
+## Política de privacidade
 
-- If you are using a forked, self-hosted, or otherwise modified version, this policy does not apply. Please contact the respective operator for their privacy policy and terms.
+### Dados tratados
 
-## Privacy Policy 
+Para funcionar, o bot guarda localmente a configuração do servidor: IDs do servidor e dos canais armadilha e de registos, ação de moderação, opções ativadas e textos personalizados. Guarda também IDs de utilizadores e datas das ocorrências para contadores e estatísticas.
 
-**Last Updated: February 23, 2026**
+Quando uma mensagem aciona um canal armadilha, o bot processa o respetivo conteúdo e envia-o para o canal privado de registos configurado, juntamente com o ID do utilizador, a data de criação da conta e, quando disponível, a data de entrada no servidor. O conteúdo não é guardado na base de dados local pelo bot; a mensagem de registo fica sujeita às políticas de armazenamento do Discord e às permissões definidas pela equipa do servidor. A opção de reencaminhamento, se ativada, também envia a mensagem original para esse canal.
 
-[RiskyMH](https://riskymh.dev) operates the Honeypot Discord bot. This Privacy Policy explains exactly what data the bot collects, stores, and uses.
+O bot não recolhe endereços IP, dados de voz, mensagens privadas ou listas completas de membros. Usa a API do Discord para receber eventos e executar as ações configuradas.
 
-### Information We Collect
+### Armazenamento e conservação
 
-The bot stores only the minimum data needed to function in a local SQLite database:
+Na configuração Docker predefinida, a base de dados fica no volume local `data`. A equipa que aloja o bot controla o acesso, as cópias de segurança e a eliminação desses dados. Os registos enviados para o Discord são geridos segundo as definições e políticas do Discord.
 
-- Server ID, honeypot channel ID, warning message ID, optional log channel ID, action setting ('softban', 'ban', or 'disabled'), and enabled experimental features ('channel-warmer', 'random-channel-name', etc.) for each server it is in
-- Server ID, user ID, and timestamp for each incident where a user triggers the honeypot (counter/stat purposes)
-- Custom messages set by server administrators (honeypot warning, DM, and log messages), if provided
+Remover o bot de um servidor elimina a configuração e os dados associados a esse servidor na base de dados da aplicação. As mensagens já publicadas no Discord não são apagadas automaticamente.
 
-### How We Use Your Information
+### Direitos e contacto
 
-This data powers the bot's core functions:
-- Monitor the designated honeypot channel
-- Execute the configured moderation action (ban, softban, or disabled)
-- Update the warning message counter
-- Log events to the configured channel when set
-- Send custom warning, DM, and log messages as configure
+Para esclarecer ou solicitar a eliminação de dados, contacta a equipa de moderação do servidor Vulto. Para dados mantidos pelo Discord, aplica-se a [política de privacidade do Discord](https://discord.com/privacy).
 
-### Data Storage and Retention
+## Termos de utilização
 
-Data is stored in a single local SQLite file. All server data is automatically deleted when the bot is removed from a server. No backups or cloud storage are used.
+Ao instalar ou utilizar o Vulto Guard, a equipa do servidor aceita estes termos e é responsável pela configuração e utilização do bot.
 
-### What We Do Not Collect
+O bot monitoriza apenas os canais armadilha selecionados e pode aplicar softban ou banimento permanente a quem publicar neles. A equipa deve manter esses canais claramente identificados, configurar um canal de registos privado e verificar as permissões e a posição do cargo do bot.
 
-- Message contents
-- Full member lists  
-- Activity outside the honeypot channel
-- Private messages or voice data
-- IP addresses or account details
-- File attachments
+Os moderadores são responsáveis por comunicar a finalidade do canal aos membros, rever os registos e corrigir falsos positivos. Não configures canais de conversa comuns como armadilhas nem uses o bot para perseguir membros, contornar moderação ou violar os termos do Discord ou a legislação aplicável.
 
-No usernames, nicknames, message contents, Discord IDs, or private Discord data are ever stored. Any details fetched from Discord’s API (like usernames or server names) are used in memory only, and never written to disk.
+O Vulto Guard é fornecido “tal como está”. A equipa que o opera deve rever as ações automatizadas e é responsável pelas consequências de uma configuração incorreta. O serviço depende da disponibilidade e das regras da API do Discord.
 
-Logs generated by Honeypot do not contain Discord IDs, usernames, or any personal information linking actions to specific individuals. Logs only record aggregate statistics (such as number of bans, failures, or moderation events) and anonymous event stages for troubleshooting or statistics purposes. All logging is intentionally designed to preserve privacy and anonymity of both moderators and members.
-
-### Third-Party Sharing
-
-No data is shared with any third parties. All processing happens through Discord's API.
-
-### Discord's Role
-
-The bot uses Discord's API. [Discord's Privacy Policy](https://discord.com/privacy) applies to their platform data.
-
-### Your Rights
-
-Server owners can remove the bot at any time, which automatically deletes all associated data. Settings are configurable via the `/honeypot` command.
-
----
-
-## Terms of Service
-
-**Last Updated: February 23, 2026**
-
-### Acceptance of Terms
-
-Adding Honeypot to your Discord server means you agree to these Terms of Service.
-
-### Description of Service
-
-Honeypot monitors a designated channel and automatically moderates users who post there according to your settings.
-
-### Required Permissions
-
-The bot needs:
-- View Channels (to monitor honeypot)
-- Send Messages (for logs and warning message)
-- Manage Channels (to create honeypot channel)
-- Ban Members (to execute moderation)
-
-### Prohibited Uses
-
-Do **not** use Honeypot to:
-- Violate Discord's Terms of Service, or make the bot do so
-- Target or harass specific users
-- Evade moderation in other servers
-- Set bot warning, DM, or log messages to content that is offensive, harassing, abusive, illegal, or otherwise violates Discord’s Terms of Service or local laws.
-
-Server administrators are solely responsible for the content of any custom messages configured through Honeypot. Do **not** use the bot to send or automate messages that may be considered harmful, threatening, discriminatory, or inappropriate.
-
-Do not use the bot to transmit any private or sensitive data. Users are encouraged to report abuse to Discord and contact the bot owner at https://riskymh.dev.
-
-### Bot Operator Commitment
-
-Only Discord server administrators can change the channels and messages that the bot manages. The bot operator will never intentionally reconfigure your server’s channels or messages in a harmful way or circumvent your intentions as an administrator. All configuration changes performed by the official Honeypot bot are a direct result of administrator actions or explicit server settings.
-
-### User Responsibilities
-
-For the purposes of this policy, “moderator” means any Discord server owner, administrator, or person with permission to configure the bot. “Member” means any user who is a member of a Discord server where Honeypot is installed.
-
-Moderators are responsible for:
-- Ensuring the bot’s role is positioned above members’ highest roles and has Ban Members permission;
-- Reviewing moderation logs for accuracy;
-- Not using Honeypot’s features in ways that are deceptive, harmful, or violate Discord’s Terms of Service - including intentionally configuring a commonly used channel, such as #general, as the honeypot to cause mass bans or similar disruptions;
-- Using the bot only as intended and in accordance with this policy.
-
-Any misuse, incorrect configuration, or failure to understand the consequences of your actions is the sole responsibility of the moderator.
-
-The bot operator is not liable for any actions taken against members as a result of them sending messages in a honeypot channel, including bans, timeouts, or other moderation actions triggered by the bot’s automated enforcement. All server members are subject to the configuration choices made by moderators (administrators) of the bot, and it is the responsibility of those users to communicate the presence and purpose of the honeypot channel to their communities.
-
-### Limitation of Liability
-
-Honeypot is provided "as is" without warranties. We are not responsible for false positives, Discord API issues, permission errors, or data loss from platform problems.
-
-### Termination
-
-Remove the bot from your server to stop service and delete all data. We may remove the bot from servers violating these terms.
-
-### Governing Law
-
-Disputes are governed by the laws of Australia.
-
-### Contact
-
-For support, join the Discord server https://discord.gg/hZAZAkwE6M or contact the owner RiskyMH at https://riskymh.dev.
+O código-fonte é distribuído sob a licença GNU AGPL-3.0; consulta `LICENCE` para os termos da licença.

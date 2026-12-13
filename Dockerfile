@@ -23,4 +23,4 @@ COPY --from=builder /app/dist/bot ./bot
 
 ENV NODE_ENV=production
 
-CMD ["./bot", "--title=Honeypot"]
+CMD ["./bot", "--title=Vulto Guard"]

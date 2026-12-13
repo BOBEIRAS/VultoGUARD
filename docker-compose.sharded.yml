@@ -1,6 +1,6 @@
 services:
    discord-events:
-     image: ghcr.io/riskymh/honeypot-events:latest
+     image: vulto-guard/events:latest
      build: 
        context: .
        dockerfile: Dockerfile.events
@@ -47,7 +47,7 @@ services:
         hard: 65536
 
    stats-api:
-     image: ghcr.io/riskymh/honeypot-stats:latest
+     image: vulto-guard/stats:latest
      build: 
        context: .
        dockerfile: Dockerfile.stats

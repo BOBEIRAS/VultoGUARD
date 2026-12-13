@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "honeypot",
+      "name": "vulto-guard",
       "dependencies": {
         "@discordjs/core": "3.0.0-dev.1795564932-32f16f4b6",
         "@discordjs/rest": "3.0.0-dev.1795564932-32f16f4b6",

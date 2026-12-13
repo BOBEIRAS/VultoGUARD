@@ -7,13 +7,14 @@ import eventHandlers from "./events/events";
 import { commandsPayload } from "./utils/commands";
 import { runCrons } from "./cron/crons";
 import initialPresence from "./utils/initial-presence";
+import { HAS_MESSAGE_INTENT } from "./utils/constants";
 import { setCommandIdCache } from "./utils/cache";
 
 const token = process.env.DISCORD_TOKEN;
 if (!token) throw new Error("DISCORD_TOKEN environment variable not set.");
 let applicationId = atob(token.split(".")[0]!); // i bet most didn’t know this fact about discord tokens
 
-process.title = "Honeypot Bot (riskymh.dev)";
+process.title = "Vulto Guard";
 
 await db.initDb();
 const redis = process.env.REDIS_URL ? new Bun.RedisClient(process.env.REDIS_URL) : null;
@@ -29,7 +30,7 @@ process.on('unhandledRejection', (reason, promise) => {
 const rest = new REST({ version: "10" }).setToken(token);
 const gateway = new WebSocketManager({
     token,
-    intents: GatewayIntentBits.Guilds | GatewayIntentBits.GuildMessages,
+    intents: GatewayIntentBits.Guilds | GatewayIntentBits.GuildMessages | (HAS_MESSAGE_INTENT ? GatewayIntentBits.MessageContent : 0),
     shardCount: null,
     initialPresence,
 });

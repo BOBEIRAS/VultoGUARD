@@ -7,6 +7,7 @@ import initialPresence from "../utils/initial-presence";
 import * as db from "../utils/db";
 import { runCrons } from "../cron/crons";
 import { commandsPayload } from "../utils/commands";
+import { HAS_MESSAGE_INTENT } from "../utils/constants";
 import { setCommandIdCache } from "../utils/cache";
 
 
@@ -21,7 +22,7 @@ if (!wsSocket) throw new Error("WS_SOCKET environment variable not set.");
 const eventBotId = process.env.BOT_ID ?? "1";
 if (!/^\d+$/.test(eventBotId)) throw new Error(`BOT_ID must be a non-negative integer, got: ${JSON.stringify(eventBotId)}`);
 
-process.title = "Honeypot Bot (riskymh.dev) - Event Handler Worker";
+process.title = "Vulto Guard - Event Handler";
 process.env.HAS_PROXY_WS = "true";
 await db.initDb();
 
@@ -65,7 +66,7 @@ function wsProxyConfig() {
             // we prob will change this to false one day, but we want to get guilds that were lost in downtime
             guild_create: { ready_creates: true },
         },
-        intents: GatewayIntentBits.Guilds | GatewayIntentBits.GuildMessages,
+        intents: GatewayIntentBits.Guilds | GatewayIntentBits.GuildMessages | (HAS_MESSAGE_INTENT ? GatewayIntentBits.MessageContent : 0),
         presence: initialPresence,
     };
 }

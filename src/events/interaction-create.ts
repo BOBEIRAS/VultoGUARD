@@ -29,7 +29,7 @@ const handler: EventHandler<GatewayDispatchEvents.InteractionCreate> = {
 
         try {
             // slash command handler: show modal
-            if (guildId && interaction.type === InteractionType.ApplicationCommand && interaction.data.name === "honeypot") {
+            if (guildId && interaction.type === InteractionType.ApplicationCommand && interaction.data.name === "vulto-guard") {
                 const result = await db.getConfigWithChannels(guildId);
                 const config: HoneypotConfig = result?.config ?? {
                     guild_id: guildId,
@@ -44,37 +44,37 @@ const handler: EventHandler<GatewayDispatchEvents.InteractionCreate> = {
                 const manyHoneypots = config.experiments.includes("many-honeypots");
 
                 const options = ([
-                    HAS_MESSAGE_INTENT && { label: "Forward Message", value: "forward-message", description: "Forward the triggered message to the log channel", default: config.experiments.includes("forward-message") },
-                    { label: "Reinvite", value: "reinvite", description: "In the DM message, give an invite code to rejoin", default: config.experiments.includes("reinvite") },
-                    { label: "Timeout Too", value: "timeout-first", description: "Timeout users (for 1hr) to limit their activity on rejoin", default: config.experiments.includes("timeout-first") },
-                    { label: "Warning Message", value: "warning-msg", description: "Send a warning message in the #honeypot channel", default: !config.experiments.includes("no-warning-msg") },
-                    { label: "DM Member", value: "dm", description: "Send a DM to the user that they triggered the honeypot", default: !config.experiments.includes("no-dm") },
+                    HAS_MESSAGE_INTENT && { label: "Reencaminhar mensagem", value: "forward-message", description: "Enviar a mensagem detetada para o canal de registos", default: config.experiments.includes("forward-message") },
+                    { label: "Convite de regresso", value: "reinvite", description: "Incluir na mensagem privada um convite para regressar", default: config.experiments.includes("reinvite") },
+                    { label: "Aplicar também timeout", value: "timeout-first", description: "Aplicar timeout de 1 hora para limitar atividade após regressar", default: config.experiments.includes("timeout-first") },
+                    { label: "Aviso no canal", value: "warning-msg", description: "Publicar um aviso no canal armadilha", default: !config.experiments.includes("no-warning-msg") },
+                    { label: "Mensagem privada", value: "dm", description: "Enviar uma mensagem privada a quem acionou a armadilha", default: !config.experiments.includes("no-dm") },
                 ] satisfies (APISelectMenuOption | false)[]).filter(e => !!e);
 
                 const experiments = ([
-                    { label: "💡 Only More Recent Delete", value: "only-recent-delete", description: "Only delete last 15min of messages (instead of 1hr)", default: config.experiments.includes("only-recent-delete") },
-                    { label: "Channel Warmer", value: "channel-warmer", description: "Keep the honeypot channel active (every day)", default: config.experiments.includes("channel-warmer") },
-                    { label: "Random Channel Name", value: "random-channel-name", description: "Randomize the honeypot channel name (every day)", default: config.experiments.includes("random-channel-name") },
-                    { label: "Random Channel Name (Chaos)", value: "random-channel-name-chaos", description: "Randomise the honeypot channel name with random characters (every day)", default: config.experiments.includes("random-channel-name-chaos") },
-                    { label: "💡 Many Honeypots", value: "many-honeypots", description: "Ability to create multiple honeypot channels - must submit modal and re-run /honeypot to set them", default: config.experiments.includes("many-honeypots") },
-                    hasHoneypotHistory && { label: "⚙️ Recreate Channel", value: "recreate-channel", description: "Remake the honeypot channel (every day) - experiment may be removed & messages aren't preserved", default: config.experiments.includes("recreate-channel") },
-                    HAS_MESSAGE_INTENT && hasHoneypotHistory && { label: "⚙️ Ensure Message Deletion (only use if issues)", value: "ensure-msg-delete", description: "Search & delete leftover messages from moderated users 2min after moderation.", default: config.experiments.includes("ensure-msg-delete") },
+                    { label: "💡 Apagar apenas mensagens mais recentes", value: "only-recent-delete", description: "Apagar apenas as mensagens dos últimos 15 minutos, em vez de 1 hora", default: config.experiments.includes("only-recent-delete") },
+                    { label: "Manter canal ativo", value: "channel-warmer", description: "Manter o canal armadilha ativo (diariamente)", default: config.experiments.includes("channel-warmer") },
+                    { label: "Nome aleatório do canal", value: "random-channel-name", description: "Alterar diariamente o nome do canal armadilha", default: config.experiments.includes("random-channel-name") },
+                    { label: "Nome aleatório do canal (caótico)", value: "random-channel-name-chaos", description: "Alterar diariamente o nome do canal para caracteres aleatórios", default: config.experiments.includes("random-channel-name-chaos") },
+                    { label: "💡 Vários canais armadilha", value: "many-honeypots", description: "Permitir vários canais; depois de guardar, executa novamente /vulto-guard para os configurar", default: config.experiments.includes("many-honeypots") },
+                    hasHoneypotHistory && { label: "⚙️ Recriar canal", value: "recreate-channel", description: "Recriar diariamente o canal; as mensagens não são preservadas", default: config.experiments.includes("recreate-channel") },
+                    HAS_MESSAGE_INTENT && hasHoneypotHistory && { label: "⚙️ Garantir eliminação de mensagens", value: "ensure-msg-delete", description: "Procurar e apagar mensagens restantes 2 minutos após a moderação", default: config.experiments.includes("ensure-msg-delete") },
                 ] satisfies (APISelectMenuOption | false)[]).filter(e => !!e);
 
                 const modal: APIModalInteractionResponseCallbackData = {
-                    title: "Honeypot",
+                    title: "Configuração do Vulto Guard",
                     custom_id: `honeypot_config_modal:${userContextHash}`,
                     components: [
                         {
                             type: ComponentType.Label,
-                            label: `Honeypot Channel${manyHoneypots ? "s" : ''}`,
-                            description: `Any message sent in ${manyHoneypots ? "these channels" : "this channel"} will cause the author to be kicked/banned from server`,
+                            label: `Canal${manyHoneypots ? "is" : ""} armadilha`,
+                            description: `Qualquer mensagem ${manyHoneypots ? "nestes canais" : "neste canal"} desencadeia a ação de moderação configurada.`,
                             component: {
                                 type: ComponentType.ChannelSelect,
                                 custom_id: "honeypot_channel",
                                 min_values: 1,
                                 max_values: manyHoneypots ? 10 : 1,
-                                placeholder: `Select the honeypot channel${manyHoneypots ? "s" : ""}`,
+                                placeholder: `Seleciona ${manyHoneypots ? "os canais" : "o canal"} armadilha`,
                                 channel_types: [ChannelType.GuildText, ChannelType.GuildVoice],
                                 default_values: channels.length > 0 ? channels.slice(0, manyHoneypots ? 10 : 1).map(c => ({ id: c.channel_id, type: SelectMenuDefaultValueType.Channel })) : undefined,
                                 required: true,
@@ -82,14 +82,14 @@ const handler: EventHandler<GatewayDispatchEvents.InteractionCreate> = {
                         },
                         {
                             type: ComponentType.Label,
-                            label: "Log Channel",
-                            description: "The channel to log events (ie kicks/bans that the bot actioned)",
+                            label: "Canal privado de registos",
+                            description: "Obrigatório. Escolhe um canal visível apenas à equipa para registar mensagens, IDs e ações de moderação.",
                             component: {
                                 type: ComponentType.ChannelSelect,
                                 custom_id: "log_channel",
-                                min_values: 0,
+                                min_values: 1,
                                 max_values: 1,
-                                placeholder: "Select the log channel",
+                                placeholder: "Seleciona o canal de registos",
                                 channel_types: [ChannelType.GuildText, ChannelType.PublicThread, ChannelType.PrivateThread],
                                 default_values: config.log_channel_id ? [{ id: config.log_channel_id, type: SelectMenuDefaultValueType.Channel }] : undefined,
                                 required: false,
@@ -97,22 +97,22 @@ const handler: EventHandler<GatewayDispatchEvents.InteractionCreate> = {
                         },
                         {
                             type: ComponentType.Label,
-                            label: "Action",
-                            description: "What should the bot do to message author?",
+                            label: "Ação de moderação",
+                            description: "O que deve acontecer ao autor da mensagem?",
                             component: {
                                 type: ComponentType.RadioGroup,
                                 custom_id: "honeypot_action",
                                 options: [
-                                    { label: "Softban (kick)", value: "softban", description: "Bans & unbans to delete last 1hr of messages", default: config.action === "softban" || (config.action as any) === "kick" || !config.action },
-                                    { label: "Ban", value: "ban", description: "Permanently bans the user to also delete last 1hr of messages", default: config.action === "ban" },
-                                    { label: "Disabled", value: "disabled", /*description: "Don’t do anything",*/ default: config.action === "disabled" }
+                                    { label: "Softban (recomendado)", value: "softban", description: "Banir e desbanir imediatamente para apagar mensagens da última hora", default: config.action === "softban" || (config.action as any) === "kick" || !config.action || !config.log_channel_id },
+                                    { label: "Banimento permanente", value: "ban", description: "Banir permanentemente e apagar mensagens da última hora", default: config.action === "ban" },
+                                    { label: "Desativado", value: "disabled", default: config.action === "disabled" && !!config.log_channel_id }
                                 ],
                                 required: true,
                             }
                         },
                         {
                             type: ComponentType.Label,
-                            label: "Options",
+                            label: "Opções",
                             // description: "Some extra choices to make",
                             component: {
                                 type: ComponentType.CheckboxGroup,
@@ -126,12 +126,12 @@ const handler: EventHandler<GatewayDispatchEvents.InteractionCreate> = {
                         },
                         {
                             type: ComponentType.Label,
-                            label: "Experiments",
+                            label: "Funcionalidades opcionais",
                             // description: "Some optional experimental features to try out",
                             component: {
                                 type: ComponentType.StringSelect,
                                 custom_id: "honeypot_experiments",
-                                placeholder: "Select experiments to enable",
+                                placeholder: "Seleciona funcionalidades opcionais",
                                 options: experiments,
                                 min_values: 0,
                                 max_values: experiments.length,
@@ -209,7 +209,7 @@ const handler: EventHandler<GatewayDispatchEvents.InteractionCreate> = {
 
                 if (selectedChannelIds.length === 0) {
                     await interactionReply({
-                        content: "At least one honeypot channel is required! No changes have been made.",
+                        content: "É necessário selecionar pelo menos um canal armadilha. Não foram efetuadas alterações.",
                         allowed_mentions: {},
                         flags: MessageFlags.Ephemeral,
                     });
@@ -275,14 +275,14 @@ const handler: EventHandler<GatewayDispatchEvents.InteractionCreate> = {
                             if (err instanceof DiscordAPIError && (err.code == RESTJSONErrorCodes.MissingAccess || err.code == RESTJSONErrorCodes.MissingPermissions)) {
                                 console.log(styleText("dim", `Error creating/editing honeypot message (interaction handler): ${err}`));
                                 await interactionReply({
-                                    content: `I don’t have access to the honeypot channel <#${channelId}>. Please make sure I have access to that channel and try again (both View Channel and Send Messages permissions).\n-# No settings have been changed.`,
+                                    content: `Não tenho acesso ao canal armadilha <#${channelId}>. Confirma que tenho as permissões Ver canal e Enviar mensagens e tenta novamente.\n-# Não foram efetuadas alterações.`,
                                     allowed_mentions: {},
                                     flags: MessageFlags.Ephemeral,
                                 });
                             } else {
                                 console.log(`Error creating/editing honeypot message (interaction handler): ${err}`);
                                 await interactionReply({
-                                    content: `There was a problem setting up the honeypot channel <#${channelId}>. Please check my permissions and try again.\n-# No settings have been changed.`,
+                                    content: `Ocorreu um problema ao configurar o canal armadilha <#${channelId}>. Confirma as minhas permissões e tenta novamente.\n-# Não foram efetuadas alterações.`,
                                     allowed_mentions: {},
                                     flags: MessageFlags.Ephemeral,
                                 });
@@ -309,7 +309,7 @@ const handler: EventHandler<GatewayDispatchEvents.InteractionCreate> = {
                 if (logChanged && newConfig.log_channel_id) {
                     try {
                         await api.channels.createMessage(newConfig.log_channel_id, {
-                            content: `Honeypot is set up in ${selectedChannelIds.map(id => `<#${id}>`).join(", ")}! This current channel will log honeypot events.`,
+                            content: `O Vulto Guard está configurado em ${selectedChannelIds.map(id => `<#${id}>`).join(", ")}. Este canal receberá os registos de moderação.`,
                             allowed_mentions: {},
                         });
                     } catch (err) {
@@ -321,14 +321,14 @@ const handler: EventHandler<GatewayDispatchEvents.InteractionCreate> = {
                         if (err instanceof DiscordAPIError && (err.code == RESTJSONErrorCodes.MissingAccess || err.code == RESTJSONErrorCodes.MissingPermissions)) {
                             console.log(styleText('dim', `Error sending test message to log channel (interaction handler): ${err}`));
                             await interactionReply({
-                                content: `I don't have access to the log channel <#${newConfig.log_channel_id}>. Please make sure I have access to that channel and try again (both View Channel and Send Messages permissions).\n-# No settings have been changed.`,
+                                content: `Não tenho acesso ao canal de registos <#${newConfig.log_channel_id}>. Confirma que tenho as permissões Ver canal e Enviar mensagens e tenta novamente.\n-# Não foram efetuadas alterações.`,
                                 allowed_mentions: {},
                                 flags: MessageFlags.Ephemeral,
                             });
                         } else {
                             console.log(`Error sending test message to log channel (interaction handler): ${err}`);
                             await interactionReply({
-                                content: `There was a problem sending test message to the log channel <#${newConfig.log_channel_id}>. Please check my permissions and try again.\n-# No settings have been changed.`,
+                                content: `Ocorreu um problema ao enviar a mensagem de teste para o canal de registos <#${newConfig.log_channel_id}>. Confirma as minhas permissões e tenta novamente.\n-# Não foram efetuadas alterações.`,
                                 flags: MessageFlags.Ephemeral,
                                 allowed_mentions: {},
                             });
@@ -359,21 +359,21 @@ const handler: EventHandler<GatewayDispatchEvents.InteractionCreate> = {
                         if (errorCode === RESTJSONErrorCodes.MaximumNumberOfInvitesReached) {
                             console.log(styleText("dim", `Error creating invite for reinvite experiment: ${err}`));
                             await interactionReply({
-                                content: `There are too many invites in your server to make one for <#${inviteChannelId}>. Please delete some existing invites and try again.\n-# No settings have been changed.`,
+                                content: `O servidor atingiu o limite de convites para <#${inviteChannelId}>. Apaga alguns convites existentes e tenta novamente.\n-# Não foram efetuadas alterações.`,
                                 allowed_mentions: {},
                                 flags: MessageFlags.Ephemeral,
                             });
                         } else if (errorCode === RESTJSONErrorCodes.MissingAccess || errorCode === RESTJSONErrorCodes.MissingPermissions) {
                             console.log(styleText("dim", `Error creating invite for reinvite experiment: ${err}`));
                             await interactionReply({
-                                content: `I don't have permission to create invites in the honeypot channel <#${inviteChannelId}>. Please make sure I have the Create Invite permission in that channel and try again.\n-# No settings have been changed.`,
+                                content: `Não tenho permissão para criar convites no canal armadilha <#${inviteChannelId}>. Concede-me a permissão Criar convite e tenta novamente.\n-# Não foram efetuadas alterações.`,
                                 allowed_mentions: {},
                                 flags: MessageFlags.Ephemeral,
                             });
                         } else {
                             console.log(`Error fetching invite for reinvite experiment: ${err}`);
                             await interactionReply({
-                                content: `There was a problem fetching the invite code for the "Reinvite" experiment. Please check my permissions and try again.\n-# No settings have been changed.`,
+                                content: `Ocorreu um problema ao obter o convite para a opção "Convite de regresso". Confirma as minhas permissões e tenta novamente.\n-# Não foram efetuadas alterações.`,
                                 allowed_mentions: {},
                                 flags: MessageFlags.Ephemeral,
                             });
@@ -420,12 +420,12 @@ const handler: EventHandler<GatewayDispatchEvents.InteractionCreate> = {
 
                 try {
                     await interactionReply({
-                        content: `Honeypot config updated!\n`
-                            + `-# - Channels: ${selectedChannelIds.map(c => `<#${c}>`).join(", ")}\n`
-                            + `-# - Log Channel: ${newConfig.log_channel_id ? `<#${newConfig.log_channel_id}>` : '*(Not set)*'}\n`
-                            + `-# - Action: **${newConfig.action}**\n`
+                        content: `Configuração do Vulto Guard atualizada.\n`
+                            + `-# - Canais armadilha: ${selectedChannelIds.map(c => `<#${c}>`).join(", ")}\n`
+                            + `-# - Canal de registos: <#${newConfig.log_channel_id}>\n`
+                            + `-# - Ação: **${newConfig.action === "softban" ? "softban" : newConfig.action === "ban" ? "banimento permanente" : "desativada"}**\n`
                             + (newConfig.experiments.length > 0 ?
-                                `-# - Options: ${newConfig.experiments.map(e => `\`${e}\``).join(", ")}` : ''),
+                                `-# - Opções: ${newConfig.experiments.map(e => `\`${e}\``).join(", ")}` : ''),
                         allowed_mentions: {},
                     });
                 } catch (err) {
@@ -444,7 +444,7 @@ const handler: EventHandler<GatewayDispatchEvents.InteractionCreate> = {
                 // if running in channel named "honeypot" but isn't selected, make a ephemeral followup suggesting them to select it or remove duplicate
                 if (interaction.channel && interaction.channel.name === "honeypot" && !selectedChannelIds.includes(interaction.channel.id)) {
                     api.interactions.followUp(interaction.application_id, interaction.token, {
-                        content: `ℹ️ The channel you are currently in is named “honeypot” but it is not selected as a honeypot channel. You may want to select it or rename/remove the duplicate channel.`,
+                        content: `ℹ️ O canal atual chama-se “honeypot”, mas não está selecionado como canal armadilha. Podes selecioná-lo ou mudar/remover o canal duplicado.`,
                         flags: MessageFlags.Ephemeral,
                         allowed_mentions: {},
                     }).catch(() => null);
@@ -490,12 +490,11 @@ const handler: EventHandler<GatewayDispatchEvents.InteractionCreate> = {
                                 continue;
                             }
                             if (!avatarStr) {
-                                const avatar = await fetch("https://honeypot.riskymh.dev/honeypot.png").then(r => r.arrayBuffer()).catch(() => null);
-                                avatarStr = avatar ? `data:image/png;base64,${Buffer.from(avatar).toString("base64")}` : null;
+                                avatarStr = null;
                             }
                             const webhook = await api.channels.createWebhook(
                                 parentId,
-                                { name: "Honeypot", avatar: avatarStr },
+                                { name: "Vulto Guard", avatar: avatarStr },
                                 { reason: "Webhook to send bot messages in the channel (channel warmer or log messages)" },
                             );
                             if (!webhook.token) throw new Error("Webhook created but no token returned");
@@ -522,7 +521,7 @@ const handler: EventHandler<GatewayDispatchEvents.InteractionCreate> = {
                             await channelWarmerExperiment(api, guildId, id, webhook)
                         } catch (err) {
                             api.channels.createMessage(newConfig.log_channel_id || id, {
-                                content: `There was a problem sending a message to the <#${id}> channel for the "Channel Warmer" experiment. Please check my permissions.`,
+                                content: `Ocorreu um problema ao enviar uma mensagem para <#${id}> com a opção "Manter canal ativo". Confirma as minhas permissões.`,
                                 allowed_mentions: {},
                                 nonce: Bun.hash(`${id}:channel-warmer-test`).toString(16),
                                 enforce_nonce: true,
@@ -539,7 +538,7 @@ const handler: EventHandler<GatewayDispatchEvents.InteractionCreate> = {
                             await randomChannelNameExperiment(api, guildId, id, newConfig.experiments.includes("random-channel-name-chaos"))
                         } catch (err) {
                             api.channels.createMessage(newConfig.log_channel_id || id, {
-                                content: `There was a problem updating the <#${id}> channel for the "Random Channel Name" experiment. Please check my permissions.`,
+                                content: `Ocorreu um problema ao atualizar o canal <#${id}> com a opção "Nome aleatório do canal". Confirma as minhas permissões.`,
                                 allowed_mentions: {},
                                 nonce: Bun.hash(`${id}:random-channel-name-test`).toString(16),
                                 enforce_nonce: true,
@@ -561,7 +560,7 @@ const handler: EventHandler<GatewayDispatchEvents.InteractionCreate> = {
                 return msg;
             }
             // slash command handler: show modal
-            if (guildId && interaction.type === InteractionType.ApplicationCommand && interaction.data.name === "honeypot-messages") {
+            if (guildId && interaction.type === InteractionType.ApplicationCommand && interaction.data.name === "vulto-mensagens") {
                 const [messages, config, guild] = await Promise.all([
                     db.getHoneypotMessages(guildId),
                     db.getConfig(guildId),
@@ -571,26 +570,26 @@ const handler: EventHandler<GatewayDispatchEvents.InteractionCreate> = {
                 if (!config) {
                     const commands = await getCommandIdCache(redis)
                     return api.interactions.reply(interaction.id, interaction.token, {
-                        content: `The honeypot needs to be created before configuring its messages. Run ${commands?.honeypot ? `</honeypot:${commands?.honeypot}>` : "`/honeypot`"} to set it up.`,
+                        content: `Configura primeiro o Vulto Guard. Executa ${commands?.["vulto-guard"] ? `</vulto-guard:${commands["vulto-guard"]}>` : "`/vulto-guard`"} para começar.`,
                         flags: MessageFlags.Ephemeral
                     });
                 }
 
                 const modal: APIModalInteractionResponseCallbackData = {
-                    title: "Honeypot's Messages",
+                    title: "Mensagens do Vulto Guard",
                     custom_id: `honeypot_messages_modal:${userContextHash}`,
                     components: [
                         {
                             type: ComponentType.TextDisplay,
-                            content: "Set custom messages for the honeypot bot:\n" +
-                                "-# - You can use the variables in your messages shown in template/default text - [see all](https://honeypot.riskymh.dev/docs/configuration#message-variables)\n" +
-                                "-# - If you leave the textbox empty, then it'll reset to default\n" +
-                                "-# - Make sure to keep the messages clear and informative!"
+                            content: "Personaliza as mensagens do Vulto Guard:\n" +
+                                "-# - Podes usar as variáveis apresentadas no texto predefinido.\n" +
+                                "-# - Deixa a caixa vazia para repor o texto predefinido.\n" +
+                                "-# - Mantém as mensagens claras e informativas."
                         },
                         {
                             type: ComponentType.Label,
-                            label: "Honeypot Warning",
-                            description: "This is the message shown in the honeypot channel",
+                            label: "Aviso do canal armadilha",
+                            description: "Mensagem apresentada no canal armadilha",
                             component: {
                                 type: ComponentType.TextInput,
                                 custom_id: "honeypot_warning",
@@ -603,8 +602,8 @@ const handler: EventHandler<GatewayDispatchEvents.InteractionCreate> = {
                         },
                         {
                             type: ComponentType.Label,
-                            label: "Honeypot DM Message",
-                            description: "This is the message sent to users via DM when they trigger the honeypot",
+                            label: "Mensagem privada",
+                            description: "Mensagem enviada por privado a quem acionar a armadilha",
                             component: {
                                 type: ComponentType.TextInput,
                                 custom_id: "honeypot_dm_message",
@@ -617,8 +616,8 @@ const handler: EventHandler<GatewayDispatchEvents.InteractionCreate> = {
                         },
                         {
                             type: ComponentType.Label,
-                            label: "Log Message",
-                            description: "This is the message shown in the log channel",
+                            label: "Mensagem de registo",
+                            description: "Mensagem apresentada no canal de registos",
                             component: {
                                 type: ComponentType.TextInput,
                                 custom_id: "log_message",
@@ -631,8 +630,8 @@ const handler: EventHandler<GatewayDispatchEvents.InteractionCreate> = {
                         },
                         {
                             type: ComponentType.Label,
-                            label: "Reset All Messages",
-                            description: "Nothing you changed here will persist. This will reset all messages to their default values.",
+                            label: "Repor todas as mensagens",
+                            description: "Descarta as alterações e repõe todas as mensagens predefinidas.",
                             component: {
                                 type: ComponentType.Checkbox,
                                 custom_id: "reset_messages",
@@ -692,7 +691,7 @@ const handler: EventHandler<GatewayDispatchEvents.InteractionCreate> = {
                 const logMsgSus = newMessages.log_message ? containsBadWord(newMessages.log_message) : false;
                 if (warningMsgSus || dmMsgSus || logMsgSus) {
                     await api.interactions.reply(interaction.id, interaction.token, {
-                        content: `One or more of your messages contain words that are not allowed on Discord. Please remove any inappropriate language and try again.\n-# No changes have been saved.`,
+                        content: `Uma ou mais mensagens contêm termos não permitidos no Discord. Remove linguagem inadequada e tenta novamente.\n-# Não foram guardadas alterações.`,
                         allowed_mentions: {},
                         flags: MessageFlags.Ephemeral,
                     });
@@ -703,7 +702,7 @@ const handler: EventHandler<GatewayDispatchEvents.InteractionCreate> = {
                 const logMsgMustIncludeOneOf = ["{{user:mention}}", "{{user:ping}}", "{{user:id}}"];
                 if (newMessages.log_message && !logMsgMustIncludeOneOf.some(variable => newMessages.log_message!.includes(variable))) {
                     await api.interactions.reply(interaction.id, interaction.token, {
-                        content: `The log message must contain the variable \`{{user:mention}}\` to show the user that triggered the honeypot. Please include that variable in your log message and try again.\n-# No changes have been saved.`,
+                        content: `A mensagem de registo tem de incluir \`{{user:mention}}\` para identificar quem acionou a armadilha. Inclui essa variável e tenta novamente.\n-# Não foram guardadas alterações.`,
                         allowed_mentions: {},
                         flags: MessageFlags.Ephemeral,
                     });
@@ -715,18 +714,18 @@ const handler: EventHandler<GatewayDispatchEvents.InteractionCreate> = {
                     components: [
                         {
                             type: ComponentType.TextDisplay,
-                            content: "**Honeypot messages updated!**",
+                            content: "**Mensagens do Vulto Guard atualizadas.**",
                         },
                         {
                             type: ComponentType.Section,
                             components: [{
                                 type: ComponentType.TextDisplay,
-                                content: newMessages.warning_message ? "Honeypot Warning Message" : "Honeypot Warning Message\n-# *(Using default)*",
+                                content: newMessages.warning_message ? "Aviso do canal armadilha" : "Aviso do canal armadilha\n-# *(A usar o texto predefinido)*",
                             }],
                             accessory: {
                                 type: ComponentType.Button,
                                 style: ButtonStyle.Secondary,
-                                label: "Preview Warning",
+                                label: "Pré-visualizar aviso",
                                 custom_id: newMessages.warning_message ? "preview_message:warning:#1" : "preview_message:warning",
                             }
                         },
@@ -742,12 +741,12 @@ const handler: EventHandler<GatewayDispatchEvents.InteractionCreate> = {
                             type: ComponentType.Section,
                             components: [{
                                 type: ComponentType.TextDisplay,
-                                content: newMessages.dm_message ? "DM Message" : "DM Message\n-# *(Using default)*",
+                                content: newMessages.dm_message ? "Mensagem privada" : "Mensagem privada\n-# *(A usar o texto predefinido)*",
                             }],
                             accessory: {
                                 type: ComponentType.Button,
                                 style: ButtonStyle.Secondary,
-                                label: "Preview DM",
+                                label: "Pré-visualizar mensagem privada",
                                 custom_id: newMessages.dm_message ? "preview_message:dm:#2" : "preview_message:dm",
                             }
                         },
@@ -763,12 +762,12 @@ const handler: EventHandler<GatewayDispatchEvents.InteractionCreate> = {
                             type: ComponentType.Section,
                             components: [{
                                 type: ComponentType.TextDisplay,
-                                content: newMessages.log_message ? "Log Message" : "Log Message\n-# *(Using default)*",
+                                content: newMessages.log_message ? "Mensagem de registo" : "Mensagem de registo\n-# *(A usar o texto predefinido)*",
                             }],
                             accessory: {
                                 type: ComponentType.Button,
                                 style: ButtonStyle.Secondary,
-                                label: "Preview Log",
+                                label: "Pré-visualizar registo",
                                 custom_id: newMessages.log_message ? "preview_message:log:#3" : "preview_message:log",
                             }
                         },
@@ -809,14 +808,14 @@ const handler: EventHandler<GatewayDispatchEvents.InteractionCreate> = {
                             if (err instanceof DiscordAPIError && (err.code == RESTJSONErrorCodes.MissingAccess || err.code == RESTJSONErrorCodes.MissingPermissions)) {
                                 console.log(styleText('dim', `Error updating honeypot warning message (interaction handler): ${err}`));
                                 await api.interactions.followUp(interaction.id, interaction.token, {
-                                    content: `I don't have access to the honeypot channel <#${msgChannel.channel_id}> to update the warning message. Please make sure I have access to that channel and try again (both View Channel and Send Messages permissions).\n-# Your custom messages have still been saved though.`,
+                                    content: `Não tenho acesso ao canal armadilha <#${msgChannel.channel_id}> para atualizar o aviso. Confirma que tenho as permissões Ver canal e Enviar mensagens.\n-# As mensagens personalizadas foram guardadas.`,
                                     allowed_mentions: {},
                                     flags: MessageFlags.Ephemeral,
                                 });
                             } else {
                                 console.log(`Error updating honeypot warning message (interaction handler): ${err}`);
                                 await api.interactions.followUp(interaction.id, interaction.token, {
-                                    content: `There was a problem updating the honeypot warning message in <#${msgChannel.channel_id}>. Please check my permissions and your custom message.\n-# Your custom messages have still been saved though.`,
+                                    content: `Ocorreu um problema ao atualizar o aviso no canal armadilha <#${msgChannel.channel_id}>. Confirma as minhas permissões e o texto personalizado.\n-# As mensagens personalizadas foram guardadas.`,
                                     allowed_mentions: {},
                                     flags: MessageFlags.Ephemeral,
                                 });
@@ -853,26 +852,26 @@ const handler: EventHandler<GatewayDispatchEvents.InteractionCreate> = {
                     const channelLessStats = guildStats.find(s => s.channel_id === null)?.moderatedCount;
                     const totalInGuild = guildStats.reduce((acc, stat) => acc + stat.moderatedCount, 0);
 
-                    serverStatMsg = `Total moderated in this server: \`${totalInGuild.toLocaleString()}\``;
+                    serverStatMsg = `Total de ações de moderação neste servidor: \`${totalInGuild.toLocaleString()}\``;
                     for (const channel of channels) {
                         const stat = guildStats.find(s => s.channel_id === channel.channel_id);
                         serverStatMsg += `\n-# - <#${channel.channel_id}>: \`${stat ? stat.moderatedCount.toLocaleString() : 0}\``;
                     }
                     if (channelLessStats && channelLessStats > 0) {
-                        serverStatMsg += `\n-# - *Removed honeypots*: \`${channelLessStats.toLocaleString()}\``;
+                        serverStatMsg += `\n-# - *Canais armadilha removidos*: \`${channelLessStats.toLocaleString()}\``;
                     }
                     if (recentModerations > 0) {
-                        serverStatMsg += `\nModerated in last 7 days: \`${recentModerations.toLocaleString()}\``;
+                        serverStatMsg += `\nAções nos últimos 7 dias: \`${recentModerations.toLocaleString()}\``;
                     }
                 } else {
                     const userId = (interaction.user || interaction.member?.user)?.id
                     const userModeratedCount = userId ? await db.getUserModeratedCount(userId) : 0;
-                    userStatMsg = `Times you've been #honeypot'd: \`${userModeratedCount.toLocaleString()}\``
+                    userStatMsg = `Número de vezes que acionaste a armadilha: \`${userModeratedCount.toLocaleString()}\``
                 }
 
                 const globalStatsMsg =
-                    `Total servers: \`${totalGuilds.toLocaleString()}\`\n` +
-                    `Total moderations: \`${totalModerated.toLocaleString()}\``;
+                    `Total de servidores: \`${totalGuilds.toLocaleString()}\`\n` +
+                    `Total de ações de moderação: \`${totalModerated.toLocaleString()}\``;
 
                 const msg = statsMessage(globalStatsMsg, serverStatMsg, userStatMsg)
                 await api.interactions.reply(interaction.id, interaction.token,
@@ -886,7 +885,7 @@ const handler: EventHandler<GatewayDispatchEvents.InteractionCreate> = {
             else if (guildId && interaction.type === InteractionType.MessageComponent && interaction.data.custom_id === "delete_intro_message") {
                 if (!interaction.member?.permissions || !hasPermission(BigInt(interaction.member.permissions), PermissionFlagsBits.ManageMessages)) {
                     await api.interactions.reply(interaction.id, interaction.token, {
-                        content: "You need the Manage Messages permission to delete this message.",
+                        content: "Precisas da permissão Gerir mensagens para apagar esta mensagem.",
                         allowed_mentions: {},
                         flags: MessageFlags.Ephemeral,
                     });
@@ -902,7 +901,7 @@ const handler: EventHandler<GatewayDispatchEvents.InteractionCreate> = {
             else if (guildId && interaction.type === InteractionType.MessageComponent && interaction.data.custom_id.startsWith("unban:")) {
                 if (!interaction.member?.permissions || !hasPermission(BigInt(interaction.member.permissions), PermissionFlagsBits.BanMembers)) {
                     await api.interactions.reply(interaction.id, interaction.token, {
-                        content: "You need the Ban Members permission to unban this user.",
+                        content: "Precisas da permissão Banir membros para remover o banimento deste utilizador.",
                         allowed_mentions: {},
                         flags: MessageFlags.Ephemeral,
                     });
@@ -910,7 +909,7 @@ const handler: EventHandler<GatewayDispatchEvents.InteractionCreate> = {
                 }
                 if (!interaction.app_permissions || !hasPermission(BigInt(interaction.app_permissions), PermissionFlagsBits.BanMembers)) {
                     await api.interactions.reply(interaction.id, interaction.token, {
-                        content: "I need the Ban Members permission to unban this user.",
+                        content: "Preciso da permissão Banir membros para remover o banimento deste utilizador.",
                         allowed_mentions: {},
                         flags: MessageFlags.Ephemeral,
                     });
@@ -920,7 +919,7 @@ const handler: EventHandler<GatewayDispatchEvents.InteractionCreate> = {
                 const messageAge = Date.now() - new Date(interaction.message.timestamp).getTime();
                 if (messageAge > 24 * 60 * 60 * 1000) {
                     await api.interactions.reply(interaction.id, interaction.token, {
-                        content: "This unban button has expired because it's been more than 24 hours since the user was banned. Please use the regular bans tab in member settings.",
+                        content: "Este botão expirou porque passaram mais de 24 horas desde o banimento. Usa a secção de banimentos nas definições do servidor.",
                         allowed_mentions: {},
                         flags: MessageFlags.Ephemeral,
                     });
@@ -930,11 +929,11 @@ const handler: EventHandler<GatewayDispatchEvents.InteractionCreate> = {
                 const userIdToUnban = interaction.data.custom_id.slice("unban:".length);
 
                 try {
-                    await api.guilds.unbanUser(guildId, userIdToUnban, { reason: `Unbanned by @${interaction.member.user.username} using the unban button in the honeypot log message` });
+                    await api.guilds.unbanUser(guildId, userIdToUnban, { reason: `Banimento removido por @${interaction.member.user.username} através do registo do Vulto Guard` });
                 } catch (err) {
                     if (err instanceof DiscordAPIError && err.code === RESTJSONErrorCodes.UnknownBan) {
                         await api.interactions.reply(interaction.id, interaction.token, {
-                            content: "This user is not currently banned.",
+                            content: "Este utilizador não está atualmente banido.",
                             allowed_mentions: {},
                             flags: MessageFlags.Ephemeral,
                         });
@@ -943,7 +942,7 @@ const handler: EventHandler<GatewayDispatchEvents.InteractionCreate> = {
 
                     console.log(`Error unbanning user: ${err}`);
                     await api.interactions.reply(interaction.id, interaction.token, {
-                        content: "There was a problem unbanning the user. Please check my permissions and try again.",
+                        content: "Ocorreu um problema ao remover o banimento. Confirma as minhas permissões e tenta novamente.",
                         allowed_mentions: {},
                         flags: MessageFlags.Ephemeral,
                     });
@@ -951,7 +950,7 @@ const handler: EventHandler<GatewayDispatchEvents.InteractionCreate> = {
                 }
 
                 await api.interactions.reply(interaction.id, interaction.token, {
-                    content: `User <@${userIdToUnban}> has been unbanned by <@${interaction.member.user.id}>!`,
+                    content: `O banimento de <@${userIdToUnban}> foi removido por <@${interaction.member.user.id}>.`,
                     allowed_mentions: {},
                 });
             }
@@ -960,7 +959,7 @@ const handler: EventHandler<GatewayDispatchEvents.InteractionCreate> = {
             else if (guildId && interaction.type === InteractionType.MessageComponent && interaction.data.custom_id.startsWith("troubleshoot_ban:")) {
                 if (!interaction.member?.permissions || !hasPermission(BigInt(interaction.member.permissions), PermissionFlagsBits.BanMembers)) {
                     await api.interactions.reply(interaction.id, interaction.token, {
-                        content: "You need the Ban Members permission see the troubleshooting information.",
+                        content: "Precisas da permissão Banir membros para consultar o diagnóstico.",
                         allowed_mentions: {},
                         flags: MessageFlags.Ephemeral,
                     });
@@ -988,15 +987,15 @@ const handler: EventHandler<GatewayDispatchEvents.InteractionCreate> = {
                 await api.interactions.reply(interaction.id, interaction.token, {
                     flags: MessageFlags.Ephemeral,
                     allowed_mentions: {},
-                    content: trim(`## Troubleshooting Ban Permissions
-Checking whether <@${interaction.application_id}> has the correct permissions to ban <@${userIdToCheck}> in this server.
+                    content: trim(`## Diagnóstico das permissões de banimento
+A verificar se <@${interaction.application_id}> tem permissões para banir <@${userIdToCheck}> neste servidor.
 
-**Permissions:**
--# - Bot has Ban Members: **${hasPermission(botPermissions, PermissionFlagsBits.BanMembers) ? "Yes" : "No"}**
--# - User doesn't have Admin: **${!(hasPermission(userPermissions, PermissionFlagsBits.Administrator)) ? "Yes" : "No"}**
+**Permissões:**
+-# - O bot tem Banir membros: **${hasPermission(botPermissions, PermissionFlagsBits.BanMembers) ? "Sim" : "Não"}**
+-# - O utilizador não é administrador: **${!(hasPermission(userPermissions, PermissionFlagsBits.Administrator)) ? "Sim" : "Não"}**
 
-**Roles:** (in order of position, highest first)
-${roleInfo.map(r => `-# - <@&${r.id}> ${r.isUser ? " **[user]**" : ""}${r.isBot ? " **[bot]**" : ""}`).join("\n") || "-# *(none)*"}
+**Cargos:** (por ordem, do mais alto para o mais baixo)
+${roleInfo.map(r => `-# - <@&${r.id}> ${r.isUser ? " **[utilizador]**" : ""}${r.isBot ? " **[bot]**" : ""}`).join("\n") || "-# *(nenhum)*"}
 
 `, 2000),
                 });
@@ -1052,7 +1051,7 @@ ${roleInfo.map(r => `-# - <@&${r.id}> ${r.isUser ? " **[user]**" : ""}${r.isBot 
                     await replyEphemeral(logActionMessage(user || { id: "0" }, interaction.member || null, channelId, config?.action || "softban", messageContent, 0));
                 } else {
                     await replyEphemeral({
-                        content: "Unknown message type for preview.",
+                        content: "Tipo de mensagem desconhecido para pré-visualização.",
                         allowed_mentions: {},
                     });
                 }
@@ -1086,36 +1085,37 @@ function validateConfigPermissions(
     const issue = (msg: string) => errors.push(msg);
 
     const channelPerms = PermissionFlagsBits.SendMessages | PermissionFlagsBits.ViewChannel | PermissionFlagsBits.ManageMessages | PermissionFlagsBits.ManageChannels;
+    need(!!config.log_channel_id, "Seleciona um canal privado da equipa para os registos de moderação.");
     for (const id of channels) {
         const userPerms = BigInt(ch(id)?.permissions || "0");
         const appPerms = BigInt(ch(id)?.app_permissions || "0");
 
         need(hasPermission(userPerms, channelPerms),
-            `You don’t have enough permissions to set the honeypot channel to <#${id}>. You need the following permissions in that channel: Send Messages, View Channel, Manage Messages, Manage Channels.`);
+            `Não tens permissões suficientes para definir <#${id}> como canal armadilha. São necessárias as permissões Enviar mensagens, Ver canal, Gerir mensagens e Gerir canais.`);
         need(hasPermission(appPerms, PermissionFlagsBits.ViewChannel | PermissionFlagsBits.SendMessages),
-            `I don’t have enough permissions to set the honeypot channel to <#${id}>. I need the following permissions in that channel: View Channel, Send Messages.`);
+            `Não tenho permissões suficientes no canal armadilha <#${id}>. Preciso das permissões Ver canal e Enviar mensagens.`);
 
         if (config.experiments.includes("random-channel-name") || config.experiments.includes("random-channel-name-chaos")) {
             need(hasPermission(appPerms, PermissionFlagsBits.ManageChannels),
-                `I need the Manage Channels permission in <#${id}> to enable the “Random Channel Name” experiment.`);
+                `Preciso da permissão Gerir canais em <#${id}> para ativar a opção “Nome aleatório do canal”.`);
         }
         if (config.experiments.includes("recreate-channel")) {
             need(hasPermission(appPerms, PermissionFlagsBits.ManageChannels),
-                `I need the Manage Channels permission in <#${id}> (and globally) to enable the “Channel Recreate” experiment.`);
+                `Preciso da permissão Gerir canais em <#${id}> (e no servidor) para ativar a opção “Recriar canal”.`);
         }
         if (config.experiments.includes("channel-warmer")) {
             need(hasPermission(userPerms, PermissionFlagsBits.ManageWebhooks),
-                `You need the Manage Webhooks permission in <#${id}> to enable the “Channel Warmer” experiment.`);
+                `Precisas da permissão Gerir webhooks em <#${id}> para ativar “Manter canal ativo”.`);
             need(hasPermission(appPerms, PermissionFlagsBits.ManageWebhooks),
-                `I need the Manage Webhooks permission in <#${id}> to enable the “Channel Warmer” experiment.`);
+                `Preciso da permissão Gerir webhooks em <#${id}> para ativar “Manter canal ativo”.`);
         }
         if (config.experiments.includes("forward-message")) {
             need(hasPermission(appPerms, PermissionFlagsBits.ReadMessageHistory),
-                `I need the Read Message History permission in <#${id}> to enable the “Forward Message” option.`);
+                `Preciso da permissão Ler histórico de mensagens em <#${id}> para reencaminhar mensagens.`);
         }
         if (config.experiments.includes("ensure-msg-delete")) {
             need(hasPermission(appPerms, PermissionFlagsBits.ManageMessages | PermissionFlagsBits.ReadMessageHistory),
-                `I need the Manage Messages and Read Message History permissions in <#${id}> (and other channels) to enable the “Ensure Message Delete” experiment.`);
+                `Preciso das permissões Gerir mensagens e Ler histórico de mensagens em <#${id}> (e noutros canais) para garantir a eliminação de mensagens.`);
         }
     }
 
@@ -1124,50 +1124,50 @@ function validateConfigPermissions(
         const logPerms = PermissionFlagsBits.SendMessages | PermissionFlagsBits.ViewChannel // | PermissionFlagsBits.ManageWebhooks;
 
         need(hasPermission(BigInt(logCh?.permissions || "0"), logPerms),
-            `You don’t have enough permissions to set the log channel to <#${config.log_channel_id}>. You need the following permissions in that channel: Send Messages, View Channel.`);
+            `Não tens permissões suficientes para definir <#${config.log_channel_id}> como canal de registos. São necessárias as permissões Enviar mensagens e Ver canal.`);
         need(hasPermission(BigInt(logCh?.app_permissions || "0"), logPerms),
-            `I don’t have enough permissions to set the log channel to <#${config.log_channel_id}>. I need the following permissions in that channel: Send Messages, View Channel.`);
+            `Não tenho permissões suficientes no canal de registos <#${config.log_channel_id}>. Preciso das permissões Enviar mensagens e Ver canal.`);
 
         // @ts-expect-error - nsfw prop does exist, not sure why not documented
         if (config.experiments.includes("forward-message") && logCh && !logCh.nsfw) {
             // @ts-expect-error - nsfw prop does exist, not sure why not documented
             const nsfwChannels = channels.filter(id => ch(id)?.nsfw === true);
             if (nsfwChannels.length > 0) {
-                issue(`<#${config.log_channel_id}> is not marked as NSFW, but the following honeypot channels are: ${nsfwChannels.map(id => `<#${id}>`).join(", ")}. You cannot forward messages from NSFW channels to a non-NSFW channel.`);
+                issue(`<#${config.log_channel_id}> não está marcado como NSFW, mas estes canais armadilha estão: ${nsfwChannels.map(id => `<#${id}>`).join(", ")}. Não é possível reencaminhar mensagens de canais NSFW para um canal que não seja NSFW.`);
             }
             need(hasPermission(BigInt(logCh?.app_permissions || "0"), PermissionFlagsBits.AttachFiles),
-                `I need the Attach Files permission in <#${config.log_channel_id}> to enable the “Forward Message” option.`);
+                `Preciso da permissão Anexar ficheiros em <#${config.log_channel_id}> para reencaminhar mensagens.`);
         }
     }
 
     const banActions = ["ban", "softban"];
     if (banActions.includes(config.action)) {
         need(!memberPermissions || hasPermission(BigInt(memberPermissions), PermissionFlagsBits.BanMembers),
-            `You need the Ban Members permission to set the honeypot action to “${config.action}”.`);
+            `Precisas da permissão Banir membros para selecionar esta ação de moderação.`);
         need(hasPermission(BigInt(appPermissions ?? "0"), PermissionFlagsBits.BanMembers),
-            `I need the Ban Members permission to set the honeypot action to “${config.action}”.`);
+            `Preciso da permissão Banir membros para executar esta ação de moderação.`);
     }
 
     if (config.experiments.includes("reinvite") && channels[0]!) {
         const inviteCh = ch(channels[0]);
         need(!inviteCh || hasPermission(BigInt(inviteCh.permissions), PermissionFlagsBits.CreateInstantInvite),
-            `You need the Create Invite permission in <#${inviteCh?.id}> to enable the “Reinvite” option.`);
+            `Precisas da permissão Criar convite em <#${inviteCh?.id}> para ativar “Convite de regresso”.`);
         need(!inviteCh || hasPermission(BigInt(inviteCh.app_permissions || "0"), PermissionFlagsBits.CreateInstantInvite),
-            `I need the Create Invite permission in <#${inviteCh?.id}> to enable the “Reinvite” option.`);
+            `Preciso da permissão Criar convite em <#${inviteCh?.id}> para ativar “Convite de regresso”.`);
     }
 
     if (config.experiments.includes("timeout-first")) {
         need(!memberPermissions || hasPermission(BigInt(memberPermissions), PermissionFlagsBits.ModerateMembers),
-            `You need the Timeout Members permission to enable the “Timeout Too” option.`);
+            `Precisas da permissão Moderar membros para ativar “Aplicar também timeout”.`);
         need(hasPermission(BigInt(appPermissions ?? "0"), PermissionFlagsBits.ModerateMembers),
-            `I need the Timeout Members permission to enable the “Timeout Too” option.`);
+            `Preciso da permissão Moderar membros para ativar “Aplicar também timeout”.`);
     }
 
     if (config.experiments.includes("no-dm") && config.experiments.includes("reinvite")) {
-        issue(`“Reinvite” requires the “DM Member” option to be enabled.`);
+        issue(`“Convite de regresso” requer que “Mensagem privada” esteja ativada.`);
     }
     if (config.experiments.includes("forward-message") && config.experiments.includes("ensure-msg-delete")) {
-        issue(`“Forward Message” and “Ensure Message Delete” options can’t work together so they are mutually exclusive.`);
+        issue(`“Reencaminhar mensagem” e “Garantir eliminação de mensagens” são opções incompatíveis.`);
     }
     if (config.experiments.includes("forward-message") && !config.log_channel_id) {
         issue(`“Forward Message” option requires a log channel to be set.`);

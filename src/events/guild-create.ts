@@ -35,7 +35,7 @@ const handler: EventHandler<GatewayDispatchEvents.GuildCreate> = {
             try {
                 const { id: channId, new: isNewChannel } = await findOrCreateHoneypotChannel(api, guild, applicationId);
                 channelId = channId;
-                msgId = await postWarning(api, channelId, applicationId, "softban", 0);
+                msgId = await postWarning(api, channelId, applicationId, "disabled", 0);
                 setupSuccess = true;
                 if (isNewChannel) {
                     sendIntroMessage(api, redis, channelId)
@@ -63,7 +63,7 @@ const handler: EventHandler<GatewayDispatchEvents.GuildCreate> = {
             await db.setConfig({
                 guild_id: guild.id,
                 log_channel_id: null,
-                action: 'softban',
+                action: 'disabled',
                 experiments: [],
             });
             if (channelId) {
@@ -75,7 +75,7 @@ const handler: EventHandler<GatewayDispatchEvents.GuildCreate> = {
             if (!setupSuccess && guild.system_channel_id) {
                 try {
                     await api.channels.createMessage(guild.system_channel_id, {
-                        content: `👋 Thanks for adding the honeypot bot! Please run /honeypot to finish setup.\n-# The bot couldn’t create or send the warning message automatically.`,
+                        content: `👋 Obrigado por adicionares o Vulto Guard. Executa /vulto-guard para concluir a configuração.\n-# O bot não conseguiu criar o canal armadilha ou publicar o aviso automaticamente.`,
                         allowed_mentions: {},
                         nonce: Bun.hash(`${guild.id}:setup-failed`).toString(16),
                         enforce_nonce: true,
@@ -142,13 +142,13 @@ async function findOrCreateHoneypotChannel(api: API | API2, guild: GatewayGuildC
             }
         ] : undefined
     }, {
-        reason: "Honeypot channel for bot",
+        reason: "Canal armadilha anti-spam do Vulto Guard",
     });
     return { id: newChannel.id, new: true };
 }
 
 
-async function postWarning(api: API | API2, channelId: string, applicationId: string, action = "softban" as const, moderatedCount = 0) {
+async function postWarning(api: API | API2, channelId: string, applicationId: string, action: "softban" | "ban" | "disabled" = "softban", moderatedCount = 0) {
     const messages = await api.channels.getMessages(channelId, { limit: 100 }).catch(() => []);
     const botMessages = messages.filter(m => m.author?.id === applicationId).reverse();
 
@@ -197,14 +197,14 @@ async function sendIntroMessage(api: API | API2, redis: Bun.RedisClient | undefi
             {
                 type: ComponentType.TextDisplay,
                 content: `
-## 👋 Welcome to the honeypot channel! 
-- By default, any user that sends a message in this channel will be **automatically softbanned** (banned and instantly unbanned to delete last 1hr messages)
-- You can customise this and more with the ${getCommandMention("honeypot")} command and the custom messages it sends with ${getCommandMention("honeypot-messages")}!
-- **Tips for maximum effectiveness:**
-  - Rename this channel to something unique (e.g., \`#${newName}\`) so bots can’t easily guess and blacklist it, but keep it clear for real members
-  - Keep it near the top of your channel list - bots often target the first few channels
-  - Make sure the bot’s highest role is set above any self-assignable roles, so it can act on all users
-- Learn more on our [website](https://honeypot.riskymh.dev "Honeypot's website"), in the [docs](https://honeypot.riskymh.dev/docs "Honeypot's documentation"), and on our open-source [GitHub repo](https://github.com/riskymh/honeypot "Honeypot's GitHub repo")!
+## 👋 Canal armadilha do Vulto Guard
+- A moderação automática fica **desativada até concluíres a configuração**. Ao configurar, o softban fica selecionado por predefinição (banimento e remoção das mensagens da última hora).
+- Configura os canais, o canal privado de registos e a ação com ${getCommandMention("vulto-guard")}; personaliza os textos com ${getCommandMention("vulto-mensagens")}.
+- **Para uma proteção eficaz:**
+  - Mantém o canal visível aos membros, mas explica claramente que não deve ser usado para conversar.
+  - Coloca-o perto do topo da lista de canais; bots de spam costumam visar os primeiros canais.
+  - Coloca o cargo do bot acima dos cargos dos membros que pretende moderar.
+- O canal privado de registos deve ser acessível apenas à equipa de moderação.
 `.trim()
             },
             {
@@ -212,13 +212,13 @@ async function sendIntroMessage(api: API | API2, redis: Bun.RedisClient | undefi
                 components: [
                     {
                         type: ComponentType.TextDisplay,
-                        content: `-# This message will delete ${inDiscordTimeString}`
+                        content: `-# Esta mensagem será apagada ${inDiscordTimeString}`
                     }
                 ],
                 accessory: {
                     type: ComponentType.Button,
                     style: ButtonStyle.Secondary,
-                    label: "Delete message now",
+                    label: "Apagar mensagem agora",
                     custom_id: "delete_intro_message",
                 }
             },
@@ -253,10 +253,10 @@ async function checkSetupAndWarn(api: API | API2, channelId: string, application
 
     if (anyRoleHasMostMembers || !canBan /*|| !canEveryoneViewChannel*/ || !canEveryoneAttachFiles) {
         let content = "";
-        if (anyRoleHasMostMembers) content += "\n- There is a role that’s higher than the bot’s with >65% of the members";
-        if (!canBan) content += "\n- The bot doesn’t have permission to ban members, which means it can’t softban anyone";
+        if (anyRoleHasMostMembers) content += "\n- Existe um cargo acima do cargo do bot atribuído a mais de 65% dos membros.";
+        if (!canBan) content += "\n- O bot não tem permissão para banir membros e, por isso, não pode aplicar softban.";
         // if (!canEveryoneViewChannel) content += "\n- The @everyone role can’t view the honeypot channel, which means most members can’t send any messages here";
-        if (!canEveryoneAttachFiles) content += "\n- The @everyone role can’t attach files here, which means many spam bots that use attachments won’t be caught";
+        if (!canEveryoneAttachFiles) content += "\n- O cargo @everyone não pode anexar ficheiros neste canal; muitos bots de spam que usam anexos poderão não ser detetados.";
 
         const msg = await api.channels.createMessage(channelId!, {
             nonce: Bun.hash(`${channelId}:setup-warning`).toString(16),
@@ -264,20 +264,20 @@ async function checkSetupAndWarn(api: API | API2, channelId: string, application
             components: [
                 {
                     type: ComponentType.Container,
-                    accent_color: 0xFFA500,
+                    accent_color: 0xE11D48,
                     components: [
                         {
                             type: ComponentType.Section,
                             components: [
                                 {
                                     type: ComponentType.TextDisplay,
-                                    content: "### \\⚠️  Some potential problems were detected:",
+                                    content: "### ⚠️ Foram detetados alguns problemas:",
                                 },
                             ],
                             accessory: {
                                 type: ComponentType.Button,
                                 style: ButtonStyle.Secondary,
-                                label: "Dismiss",
+                                label: "Fechar",
                                 custom_id: "delete_intro_message",
                             }
                         },

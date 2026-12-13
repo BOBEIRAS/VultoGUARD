@@ -46,3 +46,8 @@ diff --git a/src/index.ts b/src/index.ts
  
  function validateListener(input: unknown): asserts input is (...args: unknown[]) => void {
  	if (typeof input !== 'function') {
+@@ -535,1 +535,3 @@
+-				const result = listeners[i].apply(this, args);
++				const listener = listeners[i];
++				if (!listener) continue;
++				const result = listener.apply(this, args);

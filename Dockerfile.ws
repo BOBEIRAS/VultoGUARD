@@ -23,4 +23,4 @@ USER botuser
 
 ENV NODE_ENV=production
 
-CMD ["./discord-ws", "--title=Honeypot-WS"]
+CMD ["./discord-ws", "--title=Vulto-Guard-WS"]
